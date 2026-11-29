@@ -151,19 +151,32 @@ type TargetRow = {
   status: "translated" | "outdated" | null;
 };
 
-function planTargetImport(rows: TargetRow[], entries: Record<string, string>, localeId: string) {
+function planTargetImport(
+  rows: TargetRow[],
+  entries: Record<string, string>,
+  localeId: string,
+  onlyMissing: boolean,
+) {
   const byKey = new Map(rows.map((row) => [row.key, row]));
   const result: ImportResult = { added: 0, updated: 0, unchanged: 0, skipped: 0, items: [] };
   const upserts: (typeof translations.$inferInsert)[] = [];
 
   for (const [key, value] of Object.entries(entries)) {
     const row = byKey.get(key);
-    if (!row || (value === "" && row.sourceValue !== "")) {
+    if (
+      !row ||
+      (value === "" && row.sourceValue !== "") ||
+      // A pulled file with fallback "source" carries the source text for missing translations.
+      (onlyMissing && row.value === null && value === row.sourceValue)
+    ) {
       result.skipped++;
       result.items.push({ key, action: "skipped" });
       continue;
     }
-    if (row.value === value && row.status === "translated") {
+    if (
+      (onlyMissing && row.value !== null) ||
+      (row.value === value && row.status === "translated")
+    ) {
       result.unchanged++;
       result.items.push({ key, action: "unchanged" });
       continue;
@@ -180,6 +193,7 @@ function planTargetImport(rows: TargetRow[], entries: Record<string, string>, lo
 /**
  * Imports a target language file. Only existing keys are touched. `skipped` counts unknown keys
  * and empty values for non-empty sources, which must not overwrite or fake a translation.
+ * `onlyMissing` keeps existing translations (counted as unchanged) and skips copies of the source.
  */
 export async function importTargetTranslations({
   projectId,
@@ -187,12 +201,14 @@ export async function importTargetTranslations({
   namespace,
   entries,
   dryRun = false,
+  onlyMissing = false,
 }: {
   projectId: string;
   localeId: string;
   namespace: string;
   entries: Record<string, string>;
   dryRun?: boolean;
+  onlyMissing?: boolean;
 }): Promise<ImportResult> {
   return db.transaction(async (tx) => {
     if (!dryRun) await lockProject(tx, projectId);
@@ -217,7 +233,7 @@ export async function importTargetTranslations({
         and(eq(translations.keyId, translationKeys.id), eq(translations.localeId, localeId)),
       )
       .where(inNamespace(projectId, namespace));
-    const { result, upserts } = planTargetImport(rows, entries, localeId);
+    const { result, upserts } = planTargetImport(rows, entries, localeId, onlyMissing);
 
     for (const batch of dryRun ? [] : chunks(upserts)) {
       await tx

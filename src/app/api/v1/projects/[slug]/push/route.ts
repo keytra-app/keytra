@@ -1,7 +1,8 @@
 import { authenticateApiKey } from "@/lib/api/auth";
 import { apiError, enumParam, namespaceParam, unauthorized } from "@/lib/api/http";
+import { findExportLocale } from "@/lib/i18n/export";
 import { flattenJson, InvalidJsonError } from "@/lib/i18n/json";
-import { syncSourceKeys } from "@/lib/i18n/sync";
+import { importTargetTranslations, syncSourceKeys } from "@/lib/i18n/sync";
 
 // Same order of magnitude as the UI import limit (5 MB file).
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -15,6 +16,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects
   if (!namespace) return apiError(400, "Invalid namespace.");
   const prune = enumParam(url, "prune", ["false", "true"]);
   if (!prune) return apiError(400, 'prune must be "true" or "false".');
+  // Optional: a target language file. Omitted (or the source locale) pushes source keys.
+  const code = url.searchParams.get("locale");
+  const locale = code === null ? null : await findExportLocale(project, code);
+  if (code !== null && !locale) return apiError(404, "Unknown locale.");
+  const localeId = locale?.id ?? null;
+  if (localeId && prune === "true")
+    return apiError(400, "prune only applies to the source locale.");
 
   // Checked before parsing; chunked bodies without a length are capped by the parse below.
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
@@ -34,6 +42,17 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects
   } catch (e) {
     if (e instanceof InvalidJsonError) return apiError(400, e.message);
     throw e;
+  }
+  if (localeId) {
+    // Only fills missing translations: the file may be older than edits made in Keytra.
+    const { added, updated, unchanged, skipped } = await importTargetTranslations({
+      projectId: project.id,
+      localeId,
+      namespace,
+      entries,
+      onlyMissing: true,
+    });
+    return Response.json({ added, updated, unchanged, skipped, pruned: 0 });
   }
   // Almost certainly a broken CI step; it would wipe the namespace including all translations.
   if (prune === "true" && Object.keys(entries).length === 0) {
