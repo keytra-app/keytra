@@ -73,6 +73,7 @@ export async function saveTranslation(input: {
     const values = {
       value: input.value,
       status: "translated" as const,
+      isMachineTranslated: false,
       updatedBy: input.userId,
       updatedAt: now,
     };

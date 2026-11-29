@@ -26,7 +26,7 @@ export function ExportModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Export"
+      title="Exportieren"
       description="Übersetzungen als JSON oder ZIP herunterladen."
     >
       <ExportForm {...props} />
@@ -40,7 +40,7 @@ export function ExportModalButton(props: Props) {
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         <DownloadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-        <span>Export</span>
+        <span>Exportieren</span>
       </Button>
       <ExportModal open={open} onClose={() => setOpen(false)} {...props} />
     </>
@@ -70,8 +70,8 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
           value={format}
           onChange={setFormat}
           options={[
-            { value: "nested", label: "Nested" },
-            { value: "flat", label: "Flat" },
+            { value: "nested", label: "Verschachtelt" },
+            { value: "flat", label: "Flach" },
           ]}
         />
         <Segmented
@@ -79,8 +79,8 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
           value={fallback}
           onChange={setFallback}
           options={[
-            { value: "source", label: "Source" },
-            { value: "empty", label: "Empty" },
+            { value: "source", label: "Quelltext" },
+            { value: "empty", label: "Leer" },
           ]}
         />
       </div>

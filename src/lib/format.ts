@@ -30,6 +30,5 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(value.getTime()) ? "" : dateTime.format(value);
 }
 
-export function formatPercent(pct: number): string {
-  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
-}
+/** `null` means there is nothing to count, shown as "—" instead of a misleading 0% or 100%. */
+export const formatPercent = (pct: number | null): string => (pct === null ? "—" : `${pct}%`);

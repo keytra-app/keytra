@@ -2,9 +2,9 @@ import type { EditorKeyItem, EditorTranslationStatus } from "@/lib/editor/querie
 import { type Drafts, getKeyStatus, hasUnsavedDraft } from "./key-status";
 
 const STATUS_DOT: Record<EditorTranslationStatus, { className: string; title: string }> = {
-  translated: { className: "bg-[#1B7A43]", title: "Translated" },
-  outdated: { className: "bg-[#D99B26]", title: "Outdated" },
-  untranslated: { className: "bg-[#1D63D6]", title: "Missing" },
+  translated: { className: "bg-[#1B7A43]", title: "Übersetzt" },
+  outdated: { className: "bg-[#D99B26]", title: "Veraltet" },
+  untranslated: { className: "bg-[#1D63D6]", title: "Fehlend" },
 };
 
 export function KeyListRow({

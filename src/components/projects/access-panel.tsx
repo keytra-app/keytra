@@ -59,28 +59,28 @@ export function AccessPanel({
   return (
     <section className="max-w-3xl space-y-5">
       <div className="space-y-0.5">
-        <h2 className="text-sm font-semibold text-[#141416]">Translator-Zugriff</h2>
+        <h2 className="text-sm font-semibold text-[#141416]">Übersetzer-Zugriff</h2>
         <p className="text-xs text-[#71717A]">
-          Admins haben immer Zugriff auf alle Projekte. Lege fest, welche Translators dieses Projekt
+          Admins haben immer Zugriff auf alle Projekte. Lege fest, welche Übersetzer dieses Projekt
           sehen und übersetzen dürfen.
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <AccessModeCard
-          title="Alle Translators"
+          title="Alle Übersetzer"
           active={mode === "all"}
           onSelect={() => setMode("all")}
         >
-          Jeder Account mit Rolle <span className="font-mono text-[#141416]">translator</span> hat
-          automatisch Zugriff.
+          Jeder Account mit der Rolle <span className="font-medium text-[#141416]">Übersetzer</span>{" "}
+          hat automatisch Zugriff.
         </AccessModeCard>
         <AccessModeCard
-          title="Nur ausgewählte Translators"
+          title="Nur ausgewählte Übersetzer"
           active={mode === "selected"}
           onSelect={() => setMode("selected")}
         >
-          Nur die unten ausgewählten Translators sehen dieses Projekt.
+          Nur die unten ausgewählten Übersetzer sehen dieses Projekt.
         </AccessModeCard>
       </div>
 
@@ -88,7 +88,7 @@ export function AccessPanel({
         <div className="overflow-hidden rounded-xl border border-[#E8E8EC] bg-white">
           <div className="flex items-center justify-between border-b border-[#ECECF0] bg-[#FAFAFC] px-4 py-2.5">
             <span className="text-xs font-medium text-[#52525B]">
-              Freigegebene Translators ({selectedIds.length}/{translators.length})
+              Freigegebene Übersetzer ({selectedIds.length}/{translators.length})
             </span>
             {translators.length > 0 && (
               <div className="flex items-center gap-2 text-[11px] font-medium">
@@ -113,7 +113,7 @@ export function AccessPanel({
 
           {translators.length === 0 ? (
             <div className="px-4 py-6 text-xs text-[#71717A]">
-              Noch keine Translator-Accounts vorhanden.{" "}
+              Noch keine Übersetzer-Accounts vorhanden.{" "}
               <Link
                 href="/settings/users"
                 className="font-medium text-[#141416] underline decoration-[#D4D4DC] underline-offset-4 hover:decoration-[#141416]"

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { AutoTranslateMenu } from "@/components/translation/auto-translate-menu";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
@@ -13,11 +14,13 @@ import { useToast } from "@/components/ui/toast";
 import { formatPercent } from "@/lib/format";
 import { removeLocaleAction } from "@/lib/projects/actions";
 import type { LocaleProgress } from "@/lib/projects/progress";
+import type { TranslateMode } from "@/lib/translation/shared";
 
 function getLocaleStatus(locale: LocaleProgress): { label: string; variant: BadgeVariant } {
-  if (locale.outdated > 0) return { label: "Outdated", variant: "outdated" };
-  if (locale.missing > 0) return { label: "In progress", variant: "info" };
-  return { label: "Complete", variant: "success" };
+  if (locale.total === 0) return { label: "Leer", variant: "neutral" };
+  if (locale.outdated > 0) return { label: "Veraltet", variant: "outdated" };
+  if (locale.missing > 0) return { label: "In Arbeit", variant: "info" };
+  return { label: "Vollständig", variant: "success" };
 }
 
 export function LocalesPanel({
@@ -28,6 +31,7 @@ export function LocalesPanel({
   locales,
   isAdmin,
   onAddLocale,
+  onAutoTranslate,
 }: {
   projectId: string;
   projectSlug: string;
@@ -36,6 +40,8 @@ export function LocalesPanel({
   locales: LocaleProgress[];
   isAdmin: boolean;
   onAddLocale: () => void;
+  /** Omitted without a configured provider. */
+  onAutoTranslate?: (localeId: string, mode: TranslateMode) => void;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -73,7 +79,7 @@ export function LocalesPanel({
           {isAdmin && (
             <Button variant="primary" size="sm" className="mt-1" onClick={onAddLocale}>
               <PlusIcon className="h-3.5 w-3.5" />
-              <span>Add Locale</span>
+              <span>Sprache hinzufügen</span>
             </Button>
           )}
         </EmptyState>
@@ -82,13 +88,13 @@ export function LocalesPanel({
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#ECECF0] bg-[#FAFAFC]/60 text-[11px] font-medium tracking-[0.04em] text-[#8E8E98] uppercase">
-                <th className="py-2.5 pr-4 pl-5 font-medium sm:pl-7">Locale</th>
-                <th className="px-4 py-2.5 font-medium">Progress</th>
-                <th className="px-3 py-2.5 text-right font-medium">Translated</th>
-                <th className="px-3 py-2.5 text-right font-medium">Outdated</th>
-                <th className="px-3 py-2.5 text-right font-medium">Missing</th>
+                <th className="py-2.5 pr-4 pl-5 font-medium sm:pl-7">Sprache</th>
+                <th className="px-4 py-2.5 font-medium">Fortschritt</th>
+                <th className="px-3 py-2.5 text-right font-medium">Übersetzt</th>
+                <th className="px-3 py-2.5 text-right font-medium">Veraltet</th>
+                <th className="px-3 py-2.5 text-right font-medium">Fehlend</th>
                 <th className="px-3 py-2.5 text-right font-medium">Status</th>
-                <th className="py-2.5 pr-5 pl-4 text-right font-medium sm:pr-7">Action</th>
+                <th className="py-2.5 pr-5 pl-4 text-right font-medium sm:pr-7">Aktion</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFEFF3]">
@@ -122,11 +128,11 @@ export function LocalesPanel({
                             ticks={28}
                             height={12}
                             showPointer={false}
-                            label={`${locale.name}: ${formatPercent(locale.percentage)}`}
+                            label={`${locale.name}: ${formatPercent(locale.total > 0 ? locale.percentage : null)}`}
                           />
                         </div>
                         <span className="font-mono text-xs font-semibold text-[#141416] tabular-nums">
-                          {formatPercent(locale.percentage)}
+                          {formatPercent(locale.total > 0 ? locale.percentage : null)}
                         </span>
                       </div>
                     </td>
@@ -149,11 +155,19 @@ export function LocalesPanel({
 
                     <td className="py-3.5 pr-5 pl-4 sm:pr-7">
                       <div className="flex items-center justify-end gap-1.5">
+                        {onAutoTranslate && (
+                          <AutoTranslateMenu
+                            size="xs"
+                            missing={locale.missing}
+                            outdated={locale.outdated}
+                            onSelect={(mode) => onAutoTranslate(locale.id, mode)}
+                          />
+                        )}
                         <Link
                           href={editorHref}
                           className={buttonClasses({ variant: "secondary", size: "xs" })}
                         >
-                          <span>Translate</span>
+                          <span>Übersetzen</span>
                           <ArrowUpRightIcon className="h-3 w-3 text-[#71717A]" />
                         </Link>
                         {isAdmin && (

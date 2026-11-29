@@ -7,7 +7,8 @@ Stack: Next.js (App Router, strict TS, Tailwind, `output: "standalone"`), Drizzl
 
 ## Scope (strict MVP)
 
-- No Git sync, no SMTP/email delivery, no AI/machine translation.
+- No Git sync, no SMTP/email delivery.
+- Machine translation only via BYOK providers (`src/lib/translation-providers/`): native `fetch`, no provider SDKs; API keys only AES-GCM-encrypted via `src/lib/crypto.ts`, never decrypted into responses or logs.
 - No feature creep: build only what was explicitly requested. Note ideas, don't implement them.
 - No new dependencies for things the platform or existing libraries already do.
 

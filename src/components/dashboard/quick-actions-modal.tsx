@@ -11,6 +11,7 @@ import {
   SearchIcon,
   UsersIcon,
 } from "@/components/ui/icons";
+import { formatPercent } from "@/lib/format";
 
 export type SidebarLocale = {
   id: string;
@@ -140,7 +141,7 @@ export function QuickActionsModal({
           group: "Zielsprachen",
           label: `${project.name} · ${locale.name}`,
           monoBadge: locale.code,
-          meta: `${locale.percentage}%`,
+          meta: formatPercent(project.totalKeys > 0 ? locale.percentage : null),
           searchText: `${project.name} ${project.slug} ${locale.code} ${locale.name} sprache übersetzen editor`,
           icon: <GlobeIcon className="h-4 w-4 text-[#52525B]" />,
           onSelect: () => {
@@ -168,7 +169,7 @@ export function QuickActionsModal({
       items.push({
         id: "nav-team",
         group: "Navigation",
-        label: "Members & Invites",
+        label: "Mitglieder & Einladungen",
         subtitle: "Team, Rollen und Einladungslinks verwalten",
         searchText: "team members invites mitglieder einladungen benutzer users settings",
         icon: <UsersIcon className="h-4 w-4 text-[#52525B]" />,
@@ -234,7 +235,7 @@ export function QuickActionsModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Quick Actions"
+        aria-label="Schnellaktionen"
         className="flex max-h-[70dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E8E8EC] bg-white shadow-[var(--shadow-floating)]"
       >
         <div className="flex items-center gap-2.5 border-b border-[#ECECF0] px-4 py-3">
@@ -329,7 +330,7 @@ export function QuickActionsModal({
 
         <div className="flex items-center justify-between border-t border-[#ECECF0] bg-[#F9F9FB] px-4 py-2 text-[11px] text-[#8E8E98]">
           <span>↑↓ Navigieren · ↵ Öffnen</span>
-          <span className="font-mono">Keytra Quick Actions</span>
+          <span className="font-mono">Keytra Schnellaktionen</span>
         </div>
       </div>
     </div>

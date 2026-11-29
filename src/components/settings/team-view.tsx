@@ -31,20 +31,20 @@ export function TeamView({
             onClick={() => setTab("members")}
             count={users.length}
           >
-            Members
+            Mitglieder
           </TabButton>
           <TabButton
             active={tab === "invites"}
             onClick={() => setTab("invites")}
             count={invites.length}
           >
-            Pending Invites
+            Offene Einladungen
           </TabButton>
         </div>
         <div className="py-2.5">
           <Button variant="primary" size="sm" onClick={() => setInviteOpen(true)}>
             <PlusIcon className="h-3.5 w-3.5" />
-            <span>Invite Member</span>
+            <span>Mitglied einladen</span>
           </Button>
         </div>
       </header>

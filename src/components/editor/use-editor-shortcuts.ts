@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 
 /**
- * Global editor shortcuts: ⌘/Ctrl+K search, ⌘/Ctrl+Enter save, Alt+↑/↓ previous/next key.
+ * Global editor shortcuts: ⌘/Ctrl+K search, ⌘/Ctrl+Enter save, ⌘/Ctrl+Shift+T auto-translate,
+ * Alt+↑/↓ previous/next key.
  * Disabled while a modal is open; saving is skipped while the inline description is edited,
  * which handles ⌘/Ctrl+Enter itself.
  */
@@ -13,22 +14,34 @@ export function useEditorShortcuts({
   onSearch,
   onSave,
   onStep,
+  onTranslate,
 }: {
   disabled: boolean;
   saveDisabled: boolean;
   onSearch: () => void;
   onSave: () => void;
   onStep: (delta: -1 | 1) => void;
+  /** Omitted without a configured provider. */
+  onTranslate?: () => void;
 }) {
   useEffect(() => {
     if (disabled) return;
 
     function onKeyDown(e: KeyboardEvent) {
+      // Keys confirming an IME composition are not shortcuts.
+      if (e.isComposing) return;
       const mod = (e.metaKey || e.ctrlKey) && !e.altKey;
 
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
         onSearch();
+        return;
+      }
+
+      if (mod && e.shiftKey && e.key.toLowerCase() === "t") {
+        if (!onTranslate || saveDisabled) return;
+        e.preventDefault();
+        if (!e.repeat) onTranslate();
         return;
       }
 
@@ -47,5 +60,5 @@ export function useEditorShortcuts({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [disabled, saveDisabled, onSearch, onSave, onStep]);
+  }, [disabled, saveDisabled, onSearch, onSave, onStep, onTranslate]);
 }

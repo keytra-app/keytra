@@ -60,7 +60,9 @@ export function isValidSlug(slug: string): boolean {
   return slug.length >= 1 && slug.length <= 64 && SLUG_RE.test(slug);
 }
 
-export function formatPercentage(translated: number, total: number): number {
+/** Whole percent (Math.round), never 100 while something is left. 0 without a total. */
+export function formatPercentage(part: number, total: number): number {
   if (!total) return 0;
-  return Math.floor((translated / total) * 1000) / 10;
+  const pct = Math.round((part / total) * 100);
+  return pct === 100 && part < total ? 99 : pct;
 }

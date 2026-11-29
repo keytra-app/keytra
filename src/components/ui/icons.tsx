@@ -294,3 +294,20 @@ export function GitBranchIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function SparklesIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M11 4 12.8 9.2 18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8L11 4Z" />
+      <path d="M19 3v4M21 5h-4M19 17v3M20.5 18.5h-3" />
+    </Icon>
+  );
+}
+
+export function SpinnerIcon({ className = "h-4 w-4", ...props }: IconProps) {
+  return (
+    <Icon className={`animate-spin motion-reduce:animate-none ${className}`} {...props}>
+      <path d="M21 12a9 9 0 1 1-9-9" />
+    </Icon>
+  );
+}

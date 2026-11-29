@@ -64,10 +64,10 @@ export function UsersPanel({
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className={HEAD_ROW}>
-              <th className={TH}>Member</th>
-              <th className={TH}>Role</th>
-              <th className={TH}>Joined</th>
-              <th className={`${TH} text-right`}>Actions</th>
+              <th className={TH}>Mitglied</th>
+              <th className={TH}>Rolle</th>
+              <th className={TH}>Beigetreten</th>
+              <th className={`${TH} text-right`}>Aktionen</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EFEFF3]">

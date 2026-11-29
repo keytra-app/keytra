@@ -13,6 +13,11 @@ import { ExportModal } from "@/components/projects/export-modal";
 import { ImportModal } from "@/components/projects/import-modal";
 import { KeysPanel } from "@/components/projects/keys-panel";
 import { LocalesPanel } from "@/components/projects/locales-panel";
+import { TranslationContextPanel } from "@/components/projects/translation-context-panel";
+import {
+  AutoTranslateModal,
+  type AutoTranslateRequest,
+} from "@/components/translation/auto-translate-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,10 +31,11 @@ import {
   UploadIcon,
 } from "@/components/ui/icons";
 import { TickGauge } from "@/components/ui/metric-visuals";
-import { COMMON_LOCALES } from "@/lib/i18n/locales";
+import { formatPercent } from "@/lib/format";
+import { COMMON_LOCALES, formatPercentage } from "@/lib/i18n/locales";
 import type { ProjectDetail } from "@/lib/projects/queries";
 
-type TabKey = "locales" | "keys" | "access" | "api";
+type TabKey = "locales" | "keys" | "access" | "api" | "settings";
 
 export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
   const router = useRouter();
@@ -41,11 +47,13 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [translateRequest, setTranslateRequest] = useState<AutoTranslateRequest | null>(null);
 
   const quickAddRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
-  const { project, totalKeys, locales, namespaces, keys, adminData } = detail;
+  const { project, totalKeys, locales, namespaces, keys, adminData, providers } = detail;
+  const canTranslate = providers.length > 0 && locales.length > 0;
   const isAdmin = adminData !== null;
 
   useEffect(() => {
@@ -76,12 +84,13 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
   }, [moreMenuOpen, quickAddOpen]);
 
   const tabs: { key: TabKey; label: string; count?: number }[] = [
-    { key: "locales", label: "Locales", count: locales.length },
+    { key: "locales", label: "Sprachen", count: locales.length },
     { key: "keys", label: "Keys", count: totalKeys },
     ...(isAdmin
       ? [
-          { key: "access" as const, label: "Access" },
+          { key: "access" as const, label: "Zugriff" },
           { key: "api" as const, label: "API & CI/CD", count: adminData.apiKeys.length },
+          { key: "settings" as const, label: "Einstellungen" },
         ]
       : []),
   ];
@@ -99,11 +108,12 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
       missing += locale.missing;
     }
 
-    const translatedPct = totalSlots > 0 ? Math.round((translated / totalSlots) * 100) : 0;
-    const outdatedPct = totalSlots > 0 ? Math.round((outdated / totalSlots) * 100) : 0;
-    const missingPct = totalSlots > 0 ? Math.round((missing / totalSlots) * 100) : 0;
-    const completionPct =
-      totalSlots > 0 ? Math.round((translated / totalSlots) * 100) : totalKeys === 0 ? 100 : 0;
+    // null while there is nothing to translate: shown as "—", never as 100%.
+    const share = (n: number) => (totalSlots > 0 ? formatPercentage(n, totalSlots) : null);
+    const translatedPct = share(translated);
+    const outdatedPct = share(outdated);
+    const missingPct = share(missing);
+    const completionPct = translatedPct;
 
     return {
       totalSlots,
@@ -115,7 +125,7 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
       missingPct,
       completionPct,
     };
-  }, [locales, totalKeys]);
+  }, [locales]);
 
   const availableLocalePresets = useMemo(() => {
     const existingCodes = new Set(
@@ -141,7 +151,7 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
                 href="/"
                 className="text-xs font-medium text-[#8E8E98] transition-colors hover:text-[#141416]"
               >
-                Projects
+                Projekte
               </Link>
               <ChevronRightIcon className="h-3 w-3 text-[#C4C4CE]" />
               <h1 className="truncate text-[15px] font-semibold tracking-tight text-[#141416]">
@@ -149,7 +159,7 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
               </h1>
               <Badge mono>{project.slug}</Badge>
               <span className="inline-flex items-center gap-1 rounded-md border border-[#ECECF0] bg-[#FAFAFC] px-2 py-0.5 text-[11px] text-[#71717A]">
-                Source:
+                Quelle:
                 <span className="font-mono font-medium text-[#141416]">{project.sourceLocale}</span>
               </span>
             </div>
@@ -225,7 +235,7 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#141416] transition-colors hover:bg-[#F4F4F6] cursor-pointer"
                   >
                     <KeyIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                    <span>New Key</span>
+                    <span>Neuer Key</span>
                   </button>
                   <button
                     type="button"
@@ -237,7 +247,7 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#141416] transition-colors hover:bg-[#F4F4F6] cursor-pointer"
                   >
                     <GlobeIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                    <span>Add Locale</span>
+                    <span>Sprache hinzufügen</span>
                   </button>
                   <button
                     type="button"
@@ -249,7 +259,7 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#141416] transition-colors hover:bg-[#F4F4F6] cursor-pointer"
                   >
                     <UploadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                    <span>Import JSON</span>
+                    <span>JSON importieren</span>
                   </button>
                 </div>
               )}
@@ -274,13 +284,13 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
           {isAdmin && (
             <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
               <UploadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-              <span>Import</span>
+              <span>Importieren</span>
             </Button>
           )}
 
           <Button variant="secondary" size="sm" onClick={() => setExportOpen(true)}>
             <DownloadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-            <span>Export</span>
+            <span>Exportieren</span>
           </Button>
 
           <div ref={moreMenuRef} className="relative">
@@ -319,12 +329,12 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
                       {primaryActionIsLocale ? (
                         <>
                           <KeyIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                          <span>New Key</span>
+                          <span>Neuer Key</span>
                         </>
                       ) : (
                         <>
                           <GlobeIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                          <span>Add Locale</span>
+                          <span>Sprache hinzufügen</span>
                         </>
                       )}
                     </button>
@@ -375,7 +385,7 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
         className="grid grid-cols-2 border-b border-[#ECECF0] bg-[#FAFAFC] sm:grid-cols-5 sm:divide-x sm:divide-[#ECECF0]"
       >
         <div className="flex flex-col justify-between gap-2 border-r border-b border-[#ECECF0] px-5 py-4 sm:border-r-0 sm:border-b-0 sm:px-6 sm:py-4.5">
-          <span className="text-xs font-medium text-[#71717A]">Total keys</span>
+          <span className="text-xs font-medium text-[#71717A]">Keys gesamt</span>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
               {totalKeys.toLocaleString("de-DE")}
@@ -385,49 +395,49 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
         </div>
 
         <div className="flex flex-col justify-between gap-2 border-b border-[#ECECF0] px-5 py-4 sm:border-b-0 sm:px-6 sm:py-4.5">
-          <span className="text-xs font-medium text-[#71717A]">Translated</span>
+          <span className="text-xs font-medium text-[#71717A]">Übersetzt</span>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
               {kpis.translated.toLocaleString("de-DE")}
             </span>
             <span className="text-xs font-medium text-[#1B7A43] tabular-nums">
-              {kpis.translatedPct}%
+              {formatPercent(kpis.translatedPct)}
             </span>
           </div>
         </div>
 
         <div className="flex flex-col justify-between gap-2 border-r border-b border-[#ECECF0] px-5 py-4 sm:border-r-0 sm:border-b-0 sm:px-6 sm:py-4.5">
-          <span className="text-xs font-medium text-[#71717A]">Outdated</span>
+          <span className="text-xs font-medium text-[#71717A]">Veraltet</span>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
               {kpis.outdated.toLocaleString("de-DE")}
             </span>
             <span className="text-xs font-medium text-[#9A6300] tabular-nums">
-              {kpis.outdatedPct}%
+              {formatPercent(kpis.outdatedPct)}
             </span>
           </div>
         </div>
 
         <div className="flex flex-col justify-between gap-2 border-b border-[#ECECF0] px-5 py-4 sm:border-b-0 sm:px-6 sm:py-4.5">
-          <span className="text-xs font-medium text-[#71717A]">Missing</span>
+          <span className="text-xs font-medium text-[#71717A]">Fehlend</span>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
               {kpis.missing.toLocaleString("de-DE")}
             </span>
             <span className="text-xs font-medium text-[#8E8E98] tabular-nums">
-              {kpis.missingPct}%
+              {formatPercent(kpis.missingPct)}
             </span>
           </div>
         </div>
 
         <div className="col-span-2 flex flex-col justify-between gap-2 px-5 py-4 sm:col-span-1 sm:px-6 sm:py-4.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs font-medium text-[#71717A]">Completion</span>
+            <span className="text-xs font-medium text-[#71717A]">Fortschritt</span>
             <span className="font-mono text-xs font-semibold text-[#141416] tabular-nums">
-              {kpis.completionPct}%
+              {formatPercent(kpis.completionPct)}
             </span>
           </div>
-          <TickGauge value={kpis.completionPct} ticks={28} height={12} showPointer />
+          <TickGauge value={kpis.completionPct ?? 0} ticks={28} height={12} showPointer />
         </div>
       </section>
 
@@ -442,6 +452,9 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
             locales={locales}
             isAdmin={isAdmin}
             onAddLocale={() => setAddLocaleOpen(true)}
+            onAutoTranslate={
+              canTranslate ? (localeId, mode) => setTranslateRequest({ localeId, mode }) : undefined
+            }
           />
         )}
 
@@ -453,6 +466,9 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
             isAdmin={isAdmin}
             onCreateKey={() => setCreateKeyOpen(true)}
             onOpenExport={() => setExportOpen(true)}
+            onAutoTranslate={
+              canTranslate ? (keyIds) => setTranslateRequest({ keyIds, mode: "open" }) : undefined
+            }
           />
         )}
 
@@ -479,7 +495,26 @@ export function ProjectTabs({ detail }: { detail: ProjectDetail }) {
             />
           </div>
         )}
+
+        {isAdmin && activeTab === "settings" && (
+          <div className="px-5 py-6 sm:px-7">
+            <TranslationContextPanel
+              projectId={project.id}
+              initialContext={project.translationContext ?? ""}
+            />
+          </div>
+        )}
       </div>
+
+      {translateRequest && (
+        <AutoTranslateModal
+          projectId={project.id}
+          providers={providers}
+          locales={locales}
+          request={translateRequest}
+          onClose={() => setTranslateRequest(null)}
+        />
+      )}
 
       {/* Shared Project Modals */}
       {isAdmin && createKeyOpen && (

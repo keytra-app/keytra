@@ -2,30 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { CreateProjectModal } from "@/components/dashboard/create-project-modal";
 import { getInitials } from "@/components/dashboard/quick-actions-modal";
 import { CreateKeyModal } from "@/components/keys/create-key-modal";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  ArrowUpRightIcon,
-  GlobeIcon,
-  KeyIcon,
-  MoreHorizontalIcon,
-  PlusIcon,
-  SearchIcon,
-  UsersIcon,
-} from "@/components/ui/icons";
-import { MiniSparkline, TickGauge } from "@/components/ui/metric-visuals";
+import { ArrowUpRightIcon, GlobeIcon, KeyIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
+import { TickGauge } from "@/components/ui/metric-visuals";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { TabButton } from "@/components/ui/tab-button";
-import { formatPercent } from "@/lib/format";
+import { formatPercent, formatRelativeTime } from "@/lib/format";
+import { formatPercentage } from "@/lib/i18n/locales";
+import type { LocaleProgress } from "@/lib/projects/progress";
 import type { DashboardProject } from "@/lib/projects/queries";
 
 type DashboardTab = "all" | "attention";
-type ProjectStatusKind = "complete" | "in_progress" | "outdated";
+type ProjectStatusKind = "complete" | "in_progress" | "outdated" | "empty";
 type StatusFilter = "all" | ProjectStatusKind;
 type SortOption = "name" | "health_asc" | "health_desc" | "keys_desc";
 
@@ -41,9 +35,10 @@ type EnrichedProject = {
 };
 
 const STATUS_META: Record<ProjectStatusKind, { label: string; variant: BadgeVariant }> = {
-  complete: { label: "Complete", variant: "success" },
-  in_progress: { label: "In progress", variant: "info" },
-  outdated: { label: "Outdated", variant: "outdated" },
+  complete: { label: "Vollständig", variant: "success" },
+  in_progress: { label: "In Arbeit", variant: "info" },
+  outdated: { label: "Veraltet", variant: "outdated" },
+  empty: { label: "Leer", variant: "neutral" },
 };
 
 function enrichProject(project: DashboardProject): EnrichedProject {
@@ -59,22 +54,20 @@ function enrichProject(project: DashboardProject): EnrichedProject {
     totalSlots += locale.total;
   }
 
+  const isEmpty = project.totalKeys === 0;
   const hasOutdated = outdatedSlots > 0;
   const hasMissing = missingSlots > 0;
   const needsAttention = hasOutdated || hasMissing;
 
-  const status: ProjectStatusKind = hasOutdated
-    ? "outdated"
-    : hasMissing || (project.totalKeys > 0 && project.locales.length === 0)
-      ? "in_progress"
-      : "complete";
+  const status: ProjectStatusKind = isEmpty
+    ? "empty"
+    : hasOutdated
+      ? "outdated"
+      : hasMissing || project.locales.length === 0
+        ? "in_progress"
+        : "complete";
 
-  const completion =
-    totalSlots > 0
-      ? Math.round((translatedSlots / totalSlots) * 100)
-      : project.totalKeys === 0
-        ? 100
-        : 0;
+  const completion = formatPercentage(translatedSlots, totalSlots);
 
   return {
     project,
@@ -88,14 +81,44 @@ function enrichProject(project: DashboardProject): EnrichedProject {
   };
 }
 
-function localePillTone(outdated: number, missing: number, total: number): string {
+function localePillTone({ translated, outdated, missing, total }: LocaleProgress): string {
   if (outdated > 0) {
     return "border-[#F4DF9E] bg-[#FEF9E8] text-[#8A5800] hover:border-[#E7C666] hover:bg-[#FEF5DC]";
   }
   if (total > 0 && missing === 0) {
     return "border-[#C6EAD3] bg-[#F1FBF4] text-[#1B7A43] hover:border-[#9ADCB3] hover:bg-[#E6F6EC]";
   }
-  return "border-[#E4E4EA] bg-[#F7F7FA] text-[#52525B] hover:border-[#CFCFD8] hover:bg-[#EFEFF4] hover:text-[#141416]";
+  if (translated === 0) {
+    return "border-[#E4E4EA] bg-[#F7F7FA] text-[#52525B] hover:border-[#CFCFD8] hover:bg-[#EFEFF4] hover:text-[#141416]";
+  }
+  return "border-[#CFE0FB] bg-[#F3F8FE] text-[#1D63D6] hover:border-[#A9C8F8] hover:bg-[#E7F1FE]";
+}
+
+function KpiCard({
+  label,
+  value,
+  percent,
+  children,
+}: {
+  label: string;
+  value: string;
+  percent?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2 border-[#ECECF0] px-5 py-4 sm:px-7 sm:py-5">
+      <span className="text-xs font-medium text-[#71717A]">{label}</span>
+      <div className="inline-flex items-baseline gap-2">
+        <span className="text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
+          {value}
+        </span>
+        {percent && (
+          <span className="text-xs font-medium text-[#8E8E98] tabular-nums">{percent}</span>
+        )}
+      </div>
+      <div className="flex h-4 items-end text-[11px] text-[#8E8E98]">{children}</div>
+    </div>
+  );
 }
 
 export function DashboardView({
@@ -112,26 +135,7 @@ export function DashboardView({
   const [sortBy, setSortBy] = useState<SortOption>("name");
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [createKeyOpen, setCreateKeyOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onMouseDown(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenuOpen(false);
-    }
-    window.addEventListener("mousedown", onMouseDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("mousedown", onMouseDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
+  const [nowMs] = useState(() => Date.now());
 
   const enriched = useMemo(() => projects.map(enrichProject), [projects]);
 
@@ -146,44 +150,18 @@ export function DashboardView({
     const translatedSlots = enriched.reduce((sum, item) => sum + item.translatedSlots, 0);
     const outdatedSlots = enriched.reduce((sum, item) => sum + item.outdatedSlots, 0);
 
-    const translatedPct = totalSlots > 0 ? Math.round((translatedSlots / totalSlots) * 100) : 0;
-    const outdatedPct = totalSlots > 0 ? Math.round((outdatedSlots / totalSlots) * 100) : 0;
-    const overallHealth =
-      totalSlots > 0
-        ? Math.round((translatedSlots / totalSlots) * 100)
-        : projects.length > 0 && totalKeys === 0
-          ? 100
-          : 0;
-
-    const keysSpark =
-      enriched.length >= 2
-        ? enriched.map((item) => item.project.totalKeys)
-        : enriched.length === 1 && enriched[0].project.locales.length >= 2
-          ? enriched[0].project.locales.map((l) => l.total)
-          : enriched.length === 1
-            ? [enriched[0].project.totalKeys]
-            : [];
-
-    const translatedSpark =
-      enriched.length >= 2
-        ? enriched.map((item) => item.translatedSlots)
-        : enriched.length === 1 && enriched[0].project.locales.length >= 2
-          ? enriched[0].project.locales.map((l) => l.translated)
-          : totalSlots > 0
-            ? [translatedSlots]
-            : [];
+    // null while there is nothing to translate: shown as "—", not 0% or 100%.
+    const percentOfSlots = (n: number) => (totalSlots > 0 ? formatPercentage(n, totalSlots) : null);
 
     return {
       totalKeys,
+      totalSlots,
       translatedSlots,
-      translatedPct,
+      translatedPct: percentOfSlots(translatedSlots),
       outdatedSlots,
-      outdatedPct,
-      overallHealth,
-      keysSpark,
-      translatedSpark,
+      outdatedPct: percentOfSlots(outdatedSlots),
     };
-  }, [enriched, projects.length]);
+  }, [enriched]);
 
   const visibleProjects = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -205,19 +183,19 @@ export function DashboardView({
     });
 
     return [...filtered].sort((a, b) => {
+      const byName = a.project.name.localeCompare(b.project.name);
+      // Empty projects have no progress, so they go last in both directions.
+      const emptyLast = Number(a.status === "empty") - Number(b.status === "empty");
       switch (sortBy) {
         case "health_asc":
-          return a.completion - b.completion || a.project.name.localeCompare(b.project.name);
+          return emptyLast || a.completion - b.completion || byName;
         case "health_desc":
-          return b.completion - a.completion || a.project.name.localeCompare(b.project.name);
+          return emptyLast || b.completion - a.completion || byName;
         case "keys_desc":
-          return (
-            b.project.totalKeys - a.project.totalKeys ||
-            a.project.name.localeCompare(b.project.name)
-          );
+          return b.project.totalKeys - a.project.totalKeys || byName;
         case "name":
         default:
-          return a.project.name.localeCompare(b.project.name);
+          return byName;
       }
     });
   }, [activeTab, enriched, query, sortBy, statusFilter]);
@@ -234,14 +212,14 @@ export function DashboardView({
             onClick={() => setActiveTab("all")}
             count={projects.length}
           >
-            All Projects
+            Alle Projekte
           </TabButton>
           <TabButton
             active={activeTab === "attention"}
             onClick={() => setActiveTab("attention")}
             count={attentionCount}
           >
-            Needs Attention
+            Handlungsbedarf
           </TabButton>
         </div>
 
@@ -255,121 +233,46 @@ export function DashboardView({
                 disabled={projects.length === 0}
               >
                 <KeyIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                <span>New Key</span>
+                <span>Neuer Key</span>
               </Button>
               <Button variant="primary" size="sm" onClick={() => setCreateProjectOpen(true)}>
                 <PlusIcon className="h-3.5 w-3.5" />
-                <span>New Project</span>
+                <span>Neues Projekt</span>
               </Button>
             </>
           )}
-
-          <div ref={menuRef} className="relative">
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label="Weitere Aktionen"
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              className="px-2"
-            >
-              <MoreHorizontalIcon className="h-4 w-4 text-[#52525B]" />
-            </Button>
-
-            {menuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 z-30 mt-1.5 w-48 overflow-hidden rounded-xl border border-[#E8E8EC] bg-white p-1 shadow-[var(--shadow-floating)]"
-              >
-                {isAdmin && (
-                  <Link
-                    href="/settings/users"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#141416] transition-colors hover:bg-[#F4F4F6]"
-                  >
-                    <UsersIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                    <span>Members & Invites</span>
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    router.refresh();
-                  }}
-                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#141416] transition-colors hover:bg-[#F4F4F6] cursor-pointer"
-                >
-                  <span>Ansicht aktualisieren</span>
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       </header>
 
       {/* 4-Column KPI Strip */}
       <section
         aria-label="Kennzahlen"
-        className="grid grid-cols-2 border-b border-[#ECECF0] bg-[#FAFAFC] sm:grid-cols-4 sm:divide-x sm:divide-[#ECECF0]"
+        className="grid grid-cols-2 border-b border-[#ECECF0] bg-[#FAFAFC] sm:grid-cols-4 sm:divide-x sm:divide-[#ECECF0] max-sm:[&>*:nth-child(-n+2)]:border-b max-sm:[&>*:nth-child(odd)]:border-r"
       >
-        <div className="flex flex-col justify-between gap-3 border-r border-b border-[#ECECF0] px-5 py-4 sm:border-r-0 sm:border-b-0 sm:px-7 sm:py-5">
-          <span className="text-xs font-medium text-[#71717A]">Total keys</span>
-          <div className="flex items-end justify-between gap-3">
-            <span className="text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
-              {kpis.totalKeys.toLocaleString("de-DE")}
-            </span>
-            <MiniSparkline data={kpis.keysSpark} width={76} height={22} showEndDot />
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between gap-3 border-b border-[#ECECF0] px-5 py-4 sm:border-b-0 sm:px-7 sm:py-5">
-          <span className="text-xs font-medium text-[#71717A]">Translated</span>
-          <div className="flex items-end justify-between gap-3">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
-                {kpis.translatedSlots.toLocaleString("de-DE")}
-              </span>
-              <span className="text-xs font-medium text-[#8E8E98] tabular-nums">
-                {kpis.translatedPct}%
-              </span>
-            </div>
-            <MiniSparkline
-              data={kpis.translatedSpark}
-              width={76}
-              height={22}
-              color="#1B7A43"
-              showEndDot
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between gap-2.5 border-r border-[#ECECF0] px-5 py-4 sm:border-r-0 sm:px-7 sm:py-5">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs font-medium text-[#71717A]">Outdated</span>
-            <span className="text-xs font-medium text-[#8E8E98] tabular-nums">
-              {kpis.outdatedPct}%
-            </span>
-          </div>
-          <div className="space-y-2">
-            <span className="block text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
-              {kpis.outdatedSlots.toLocaleString("de-DE")}
-            </span>
-            <TickGauge value={kpis.outdatedPct} ticks={32} height={11} showPointer={false} />
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between gap-2.5 px-5 py-4 sm:px-7 sm:py-5">
-          <span className="text-xs font-medium text-[#71717A]">Overall health</span>
-          <div className="space-y-1.5">
-            <span className="block text-2xl font-semibold tracking-tight text-[#141416] tabular-nums">
-              {kpis.overallHealth}%
-            </span>
-            <TickGauge value={kpis.overallHealth} ticks={32} height={11} showPointer />
-          </div>
-        </div>
+        <KpiCard label="Keys gesamt" value={kpis.totalKeys.toLocaleString("de-DE")}>
+          <span className="truncate">
+            in {projects.length} {projects.length === 1 ? "Projekt" : "Projekten"}
+          </span>
+        </KpiCard>
+        <KpiCard
+          label="Übersetzt"
+          value={`${kpis.translatedSlots.toLocaleString("de-DE")} / ${kpis.totalSlots.toLocaleString("de-DE")}`}
+          percent={formatPercent(kpis.translatedPct)}
+        >
+          <span className="truncate" title="Übersetzungs-Slots über alle Zielsprachen">
+            Slots über alle Zielsprachen
+          </span>
+        </KpiCard>
+        <KpiCard
+          label="Veraltet"
+          value={kpis.outdatedSlots.toLocaleString("de-DE")}
+          percent={formatPercent(kpis.outdatedPct)}
+        >
+          <TickGauge value={kpis.outdatedPct ?? 0} ticks={32} height={11} showPointer={false} />
+        </KpiCard>
+        <KpiCard label="Gesamtfortschritt" value={formatPercent(kpis.translatedPct)}>
+          <TickGauge value={kpis.translatedPct ?? 0} ticks={32} height={11} showPointer={false} />
+        </KpiCard>
       </section>
 
       {/* Filter Toolbar */}
@@ -381,7 +284,7 @@ export function DashboardView({
             aria-label="Projekte durchsuchen"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, slugs or locales …"
+            placeholder="Projekte, Slugs oder Sprachen durchsuchen …"
             className="h-8 w-full rounded-lg border border-[#E4E4EA] bg-white pr-3 pl-8 text-xs text-[#141416] placeholder:text-[#8E8E98] outline-none transition-[border-color,box-shadow] focus:border-[#141416] focus:ring-2 focus:ring-[#141416]/8"
           />
         </div>
@@ -391,24 +294,25 @@ export function DashboardView({
             aria-label="Nach Status filtern"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-2.5 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
+            className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-3 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
           >
-            <option value="all">Status: All</option>
-            <option value="complete">Complete</option>
-            <option value="in_progress">In progress</option>
-            <option value="outdated">Outdated</option>
+            <option value="all">Status: Alle</option>
+            <option value="complete">Vollständig</option>
+            <option value="in_progress">In Arbeit</option>
+            <option value="outdated">Veraltet</option>
+            <option value="empty">Leer</option>
           </select>
 
           <select
             aria-label="Projekte sortieren"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-2.5 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
+            className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-3 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
           >
-            <option value="name">Sort: Name (A–Z)</option>
-            <option value="health_asc">Sort: Progress (low first)</option>
-            <option value="health_desc">Sort: Progress (high first)</option>
-            <option value="keys_desc">Sort: Most keys</option>
+            <option value="name">Sortierung: Name (A–Z)</option>
+            <option value="health_asc">Sortierung: Fortschritt (aufsteigend)</option>
+            <option value="health_desc">Sortierung: Fortschritt (absteigend)</option>
+            <option value="keys_desc">Sortierung: Meiste Keys</option>
           </select>
 
           {hasActiveFilters && (
@@ -420,7 +324,7 @@ export function DashboardView({
                 setStatusFilter("all");
               }}
             >
-              Reset
+              Zurücksetzen
             </Button>
           )}
         </div>
@@ -446,7 +350,7 @@ export function DashboardView({
                 onClick={() => setCreateProjectOpen(true)}
               >
                 <PlusIcon className="h-3.5 w-3.5" />
-                <span>New Project</span>
+                <span>Neues Projekt</span>
               </Button>
             )}
           </EmptyState>
@@ -480,14 +384,15 @@ export function DashboardView({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+            <table className="w-full min-w-[880px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#ECECF0] bg-[#FAFAFC]/60 text-[11px] font-medium tracking-[0.04em] text-[#8E8E98] uppercase">
-                  <th className="py-2.5 pr-4 pl-5 font-medium sm:pl-7">Project</th>
-                  <th className="px-4 py-2.5 font-medium">Source</th>
-                  <th className="px-4 py-2.5 font-medium">Locales</th>
+                  <th className="w-[24%] py-2.5 pr-4 pl-5 font-medium sm:pl-7">Projekt</th>
+                  <th className="px-4 py-2.5 font-medium">Quelle</th>
+                  <th className="w-[28%] px-4 py-2.5 font-medium">Sprachen</th>
                   <th className="px-4 py-2.5 text-right font-medium">Keys</th>
-                  <th className="px-4 py-2.5 font-medium">Progress</th>
+                  <th className="w-[20%] px-4 py-2.5 font-medium">Fortschritt</th>
+                  <th className="px-4 py-2.5 font-medium whitespace-nowrap">Aktualisiert</th>
                   <th className="py-2.5 pr-5 pl-4 text-right font-medium sm:pr-7">Status</th>
                 </tr>
               </thead>
@@ -497,7 +402,17 @@ export function DashboardView({
                   const statusMeta = STATUS_META[item.status];
 
                   return (
-                    <tr key={project.id} className="group transition-colors hover:bg-[#FAFAFC]">
+                    <tr
+                      key={project.id}
+                      onClick={(e) => {
+                        // Links inside the row keep their own target.
+                        if ((e.target as HTMLElement).closest("a")) return;
+                        const href = `/projects/${project.slug}`;
+                        if (e.metaKey || e.ctrlKey) window.open(href, "_blank");
+                        else router.push(href);
+                      }}
+                      className="group cursor-pointer transition-colors hover:bg-[#FAFAFC]"
+                    >
                       {/* PROJECT */}
                       <td className="py-3.5 pr-4 pl-5 sm:pl-7">
                         <Link
@@ -544,15 +459,11 @@ export function DashboardView({
                                 key={locale.id}
                                 href={`/projects/${project.slug}/translate/${encodeURIComponent(locale.code)}`}
                                 title={`${locale.name}: ${locale.translated}/${locale.total} übersetzt (${locale.outdated} veraltet)`}
-                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${localePillTone(
-                                  locale.outdated,
-                                  locale.missing,
-                                  locale.total,
-                                )}`}
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${localePillTone(locale)}`}
                               >
                                 <span>{locale.code}</span>
                                 <span className="opacity-75 tabular-nums">
-                                  {formatPercent(locale.percentage)}
+                                  {formatPercent(locale.total > 0 ? locale.percentage : null)}
                                 </span>
                               </Link>
                             ))}
@@ -574,22 +485,26 @@ export function DashboardView({
                       </td>
 
                       {/* PROGRESS */}
-                      <td className="w-40 px-4 py-3.5">
-                        {project.locales.length === 0 ? (
-                          <span className="text-xs text-[#8E8E98]">—</span>
-                        ) : (
-                          <div className="flex items-center gap-2.5">
-                            <ProgressBar
-                              translated={item.translatedSlots}
-                              outdated={item.outdatedSlots}
-                              total={item.totalSlots}
-                              className="flex h-1.5 w-20 shrink-0 bg-[#ECECF0]"
-                            />
-                            <span className="font-mono text-xs font-medium text-[#52525B] tabular-nums">
-                              {item.completion}%
-                            </span>
-                          </div>
-                        )}
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <ProgressBar
+                            translated={item.translatedSlots}
+                            outdated={item.outdatedSlots}
+                            total={item.totalSlots}
+                            className="flex h-1.5 max-w-48 min-w-20 flex-1 bg-[#ECECF0]"
+                          />
+                          <span className="w-9 font-mono text-xs font-medium text-[#52525B] tabular-nums">
+                            {formatPercent(item.totalSlots > 0 ? item.completion : null)}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* UPDATED */}
+                      <td
+                        suppressHydrationWarning
+                        className="px-4 py-3.5 text-xs whitespace-nowrap text-[#71717A] tabular-nums"
+                      >
+                        {formatRelativeTime(project.updatedAt, nowMs)}
                       </td>
 
                       {/* STATUS */}

@@ -4,6 +4,7 @@ import type { SidebarProject } from "@/components/dashboard/quick-actions-modal"
 import { ToastProvider } from "@/components/ui/toast";
 import { requireAuth } from "@/lib/auth/session";
 import { getAccessibleProjects } from "@/lib/projects/queries";
+import { checkForUpdate, getCurrentVersion } from "@/lib/version";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await requireAuth();
@@ -26,7 +27,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
   return (
     <ToastProvider>
-      <AppShell user={user} projects={sidebarProjects}>
+      <AppShell
+        user={user}
+        projects={sidebarProjects}
+        version={getCurrentVersion()}
+        updateCheck={user.role === "admin" ? checkForUpdate() : null}
+      >
         {children}
       </AppShell>
     </ToastProvider>

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Keytra",
-  description: "Self-hosted translation management",
+  description: "Selbst gehostetes Übersetzungsmanagement",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

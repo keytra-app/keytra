@@ -4,7 +4,14 @@ import { type RefObject, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { ArrowLeftIcon, CornerDownLeftIcon, EditIcon, TrashIcon } from "@/components/ui/icons";
+import {
+  ArrowLeftIcon,
+  CornerDownLeftIcon,
+  EditIcon,
+  SparklesIcon,
+  SpinnerIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
 import type {
   EditorKeyItem,
   EditorLocaleOption,
@@ -19,9 +26,9 @@ import { MissingPlaceholderWarning, PlaceholderChips } from "./placeholder-hints
 import { ReferenceLanguages } from "./reference-languages";
 
 const STATUS_BADGE = {
-  translated: <Badge variant="translated">Translated</Badge>,
-  outdated: <Badge variant="outdated">Outdated</Badge>,
-  untranslated: <Badge variant="untranslated">Missing</Badge>,
+  translated: <Badge variant="translated">Übersetzt</Badge>,
+  outdated: <Badge variant="outdated">Veraltet</Badge>,
+  untranslated: <Badge variant="untranslated">Fehlend</Badge>,
 } satisfies Record<EditorTranslationStatus, React.ReactNode>;
 
 export function TranslationPane({
@@ -36,6 +43,9 @@ export function TranslationPane({
   onChangeValue,
   onDiscardDraft,
   onSave,
+  onAutoTranslate,
+  translating,
+  translatingThis,
   onDescriptionSaved,
   onOpenEditKey,
   onOpenDeleteKey,
@@ -53,6 +63,12 @@ export function TranslationPane({
   onChangeValue: (next: string) => void;
   onDiscardDraft: () => void;
   onSave: () => void;
+  /** Omitted without a configured provider. */
+  onAutoTranslate?: () => void;
+  /** Any request is running. */
+  translating: boolean;
+  /** The running request belongs to this key. */
+  translatingThis: boolean;
   onDescriptionSaved: (keyId: string, description: string | null) => void;
   onOpenEditKey: (item: EditorKeyItem) => void;
   onOpenDeleteKey: (item: EditorKeyItem) => void;
@@ -66,7 +82,9 @@ export function TranslationPane({
     missingPlaceholders.length > 0 && (value.length > 0 || item.translation !== null);
 
   const isEmptyForbidden = value.trim() === "" && item.sourceValue.trim() !== "";
-  const canSave = !isEmptyForbidden && (isDirty || status !== "translated");
+  const canSave =
+    !isEmptyForbidden &&
+    (isDirty || status !== "translated" || Boolean(item.translation?.isMachineTranslated));
 
   function insertPlaceholder(token: string) {
     const el = textareaRef.current;
@@ -118,7 +136,7 @@ export function TranslationPane({
             </span>
             <CopyButton
               value={item.sourceValue}
-              label="Copy"
+              label="Kopieren"
               copiedLabel="Kopiert"
               toastMessage="Quelltext kopiert."
               variant="ghost"
@@ -159,9 +177,31 @@ export function TranslationPane({
               </label>
               <span className="text-xs text-[#71717A]">{activeLocale.name}</span>
             </div>
-            <span className="font-mono text-[11px] text-[#8E8E98] tabular-nums">
-              {value.length} Zeichen
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[11px] text-[#8E8E98] tabular-nums">
+                {value.length} Zeichen
+              </span>
+              {onAutoTranslate && (
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  onClick={onAutoTranslate}
+                  disabled={translating || !item.sourceValue.trim()}
+                  title="Vorschlag als Entwurf einfügen (⌘⇧T / Ctrl+Shift+T)"
+                  aria-keyshortcuts="Meta+Shift+T Control+Shift+T"
+                >
+                  {translatingThis ? (
+                    <SpinnerIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <SparklesIcon className="h-3.5 w-3.5" />
+                  )}
+                  <span>Automatisch übersetzen</span>
+                  <kbd className="hidden rounded border border-[#E8E8EC] bg-[#F4F4F6] px-1 py-0.5 font-mono text-[10px] leading-none text-[#8E8E98] sm:inline">
+                    ⌘⇧T
+                  </kbd>
+                </Button>
+              )}
+            </div>
           </div>
 
           <PlaceholderChips
@@ -192,7 +232,7 @@ export function TranslationPane({
                 )}
                 <Button variant="primary" size="sm" onClick={onSave} disabled={!canSave}>
                   <CornerDownLeftIcon className="h-3.5 w-3.5" />
-                  <span>Save &amp; Next</span>
+                  <span>Speichern &amp; weiter</span>
                   <kbd className="ml-0.5 hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] leading-none text-white/90 sm:inline">
                     ⌘↵
                   </kbd>
@@ -237,7 +277,7 @@ function KeyHeader({
           </code>
           <CopyButton
             value={item.key}
-            label="Copy"
+            label="Kopieren"
             copiedLabel="Kopiert"
             toastMessage="Key kopiert."
             variant="ghost"
@@ -251,6 +291,14 @@ function KeyHeader({
             {item.namespace}
           </Badge>
           {STATUS_BADGE[status]}
+          {item.translation?.isMachineTranslated && (
+            <span
+              title="Maschinell übersetzt, noch nicht von einem Menschen gespeichert"
+              className="rounded bg-[#EEF2F8] px-1.5 py-0.5 text-[10px] leading-none font-semibold text-[#4A6089]"
+            >
+              KI
+            </span>
+          )}
           {isDirty && (
             <span className="text-[11px] font-medium text-[#8E8E98]">
               · Ungespeicherte Änderungen
@@ -269,7 +317,7 @@ function KeyHeader({
             className="text-[#71717A] hover:text-[#141416]"
           >
             <EditIcon className="h-3.5 w-3.5" />
-            <span>Edit</span>
+            <span>Bearbeiten</span>
           </Button>
           <Button
             variant="ghost"

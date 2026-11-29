@@ -1,6 +1,6 @@
 {
   "name": "keytra",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Minimalist, self-hosted, open-source alternative to Crowdin.",
   "license": "MIT",
   "homepage": "https://github.com/keytra-app/keytra#readme",

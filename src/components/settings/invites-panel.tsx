@@ -41,11 +41,11 @@ export function InvitesPanel({ invites }: { invites: OpenInviteRow[] }) {
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className={HEAD_ROW}>
-            <th className={TH}>Invited by</th>
-            <th className={TH}>Role</th>
-            <th className={TH}>Created</th>
-            <th className={TH}>Expires</th>
-            <th className={`${TH} text-right`}>Actions</th>
+            <th className={TH}>Eingeladen von</th>
+            <th className={TH}>Rolle</th>
+            <th className={TH}>Erstellt</th>
+            <th className={TH}>Läuft ab</th>
+            <th className={`${TH} text-right`}>Aktionen</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#EFEFF3]">

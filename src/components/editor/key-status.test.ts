@@ -10,7 +10,13 @@ function key(id: string, status: "translated" | "outdated" | null): EditorKeyIte
     description: null,
     sourceValue: "src",
     references: [],
-    translation: status && { value: "v", status, updatedAt: "", updatedByName: null },
+    translation: status && {
+      value: "v",
+      status,
+      updatedAt: "",
+      updatedByName: null,
+      isMachineTranslated: false,
+    },
   };
 }
 

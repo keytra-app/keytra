@@ -18,6 +18,7 @@ import {
   PlusIcon,
   SearchIcon,
   SlidersIcon,
+  SparklesIcon,
   TrashIcon,
   XIcon,
 } from "@/components/ui/icons";
@@ -38,9 +39,9 @@ type ColumnVisibility = {
 };
 
 const KEY_STATUS_META: Record<ProjectKeyStatus, { label: string; variant: BadgeVariant }> = {
-  translated: { label: "Translated", variant: "translated" },
-  outdated: { label: "Outdated", variant: "outdated" },
-  missing: { label: "Missing", variant: "untranslated" },
+  translated: { label: "Übersetzt", variant: "translated" },
+  outdated: { label: "Veraltet", variant: "outdated" },
+  missing: { label: "Fehlend", variant: "untranslated" },
 };
 
 type NestedTree = Map<string, string | NestedTree>;
@@ -108,6 +109,7 @@ export function KeysPanel({
   isAdmin,
   onCreateKey,
   onOpenExport,
+  onAutoTranslate,
 }: {
   project: KeyProject;
   projectSlug: string;
@@ -115,6 +117,8 @@ export function KeysPanel({
   isAdmin: boolean;
   onCreateKey: () => void;
   onOpenExport: () => void;
+  /** Omitted without a configured provider. */
+  onAutoTranslate?: (keyIds: string[]) => void;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -304,7 +308,7 @@ export function KeysPanel({
               onClick={() => setFiltersOpen((prev) => !prev)}
             >
               <FilterIcon className="h-3.5 w-3.5 text-[#52525B]" />
-              <span>Filters</span>
+              <span>Filter</span>
               {activeFilterCount > 0 && (
                 <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#141416] px-1 text-[10px] font-semibold text-white tabular-nums">
                   {activeFilterCount}
@@ -367,9 +371,9 @@ export function KeysPanel({
                     className="h-8 text-xs"
                   >
                     <option value={ALL}>Alle Status</option>
-                    <option value="translated">Translated</option>
-                    <option value="outdated">Outdated</option>
-                    <option value="missing">Missing</option>
+                    <option value="translated">Übersetzt</option>
+                    <option value="outdated">Veraltet</option>
+                    <option value="missing">Fehlend</option>
                   </Select>
                 </div>
               </div>
@@ -382,7 +386,7 @@ export function KeysPanel({
             <input
               type="search"
               aria-label="Keys durchsuchen"
-              placeholder="Search keys or source text …"
+              placeholder="Keys oder Quelltext durchsuchen …"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="h-8 w-full rounded-lg border border-[#E4E4EA] bg-white pr-3 pl-8 text-xs text-[#141416] placeholder:text-[#8E8E98] outline-none transition-[border-color,box-shadow] focus:border-[#141416] focus:ring-2 focus:ring-[#141416]/8"
@@ -431,7 +435,7 @@ export function KeysPanel({
               onClick={() => setCustomizeOpen((prev) => !prev)}
             >
               <SlidersIcon className="h-3.5 w-3.5 text-[#52525B]" />
-              <span>Customize</span>
+              <span>Anpassen</span>
             </Button>
 
             {customizeOpen && (
@@ -451,7 +455,7 @@ export function KeysPanel({
                   <Checkbox
                     checked={columns.translations}
                     onChange={(e) => setColumns((c) => ({ ...c, translations: e.target.checked }))}
-                    label="Translations"
+                    label="Übersetzungen"
                   />
                   <Checkbox
                     checked={columns.status}
@@ -465,7 +469,7 @@ export function KeysPanel({
 
           <Button variant="secondary" size="sm" onClick={onOpenExport}>
             <DownloadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-            <span>Export</span>
+            <span>Exportieren</span>
           </Button>
         </div>
       </div>
@@ -484,7 +488,7 @@ export function KeysPanel({
           {isAdmin && (
             <Button variant="primary" size="sm" className="mt-1" onClick={onCreateKey}>
               <PlusIcon className="h-3.5 w-3.5" />
-              <span>New Key</span>
+              <span>Neuer Key</span>
             </Button>
           )}
         </EmptyState>
@@ -521,9 +525,9 @@ export function KeysPanel({
                 </th>
                 <th className="px-3 py-2.5 font-medium">Key</th>
                 {columns.namespace && <th className="px-3 py-2.5 font-medium">Namespace</th>}
-                <th className="px-3 py-2.5 font-medium">Source value</th>
+                <th className="px-3 py-2.5 font-medium">Quelltext</th>
                 {columns.translations && (
-                  <th className="px-3 py-2.5 text-right font-medium">Translations</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Übersetzungen</th>
                 )}
                 {columns.status && <th className="px-3 py-2.5 text-right font-medium">Status</th>}
                 {isAdmin && (
@@ -538,7 +542,7 @@ export function KeysPanel({
                 const checked = activeSelectedIds.has(item.id);
                 const statusBadge =
                   item.totalLocales === 0
-                    ? { label: "No locales", variant: "neutral" as BadgeVariant }
+                    ? { label: "Keine Sprachen", variant: "neutral" as BadgeVariant }
                     : KEY_STATUS_META[item.status];
 
                 return (
@@ -669,6 +673,19 @@ export function KeysPanel({
           <span className="h-4 w-px bg-white/15" aria-hidden="true" />
 
           <div className="flex items-center gap-1">
+            {onAutoTranslate && (
+              <button
+                type="button"
+                onClick={() => onAutoTranslate([...activeSelectedIds])}
+                disabled={bulkBusy}
+                title="Auswahl automatisch übersetzen"
+                aria-label="Auswahl automatisch übersetzen"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-white/90 transition-colors hover:bg-white/12 hover:text-white disabled:opacity-45 cursor-pointer"
+              >
+                <SparklesIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleExportSelected}
@@ -676,7 +693,7 @@ export function KeysPanel({
               className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-white/90 transition-colors hover:bg-white/12 hover:text-white disabled:opacity-45 cursor-pointer"
             >
               <DownloadIcon className="h-3.5 w-3.5" />
-              <span>Export JSON</span>
+              <span>JSON exportieren</span>
             </button>
 
             {isAdmin && (
@@ -698,7 +715,7 @@ export function KeysPanel({
                   className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#DC2626]/90 px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#DC2626] disabled:opacity-45 cursor-pointer"
                 >
                   <TrashIcon className="h-3.5 w-3.5" />
-                  <span>Delete</span>
+                  <span>Löschen</span>
                 </button>
               </>
             )}

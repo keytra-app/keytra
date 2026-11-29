@@ -25,7 +25,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   return (
     <AuthForm
       title="Einladung annehmen"
-      description={`Du wirst als ${role === "admin" ? "Admin" : "Translator"} angelegt.`}
+      description={`Du wirst als ${role === "admin" ? "Admin" : "Übersetzer"} angelegt.`}
       action={acceptInviteAction.bind(null, token)}
       fields={["name", "email", "new-password"]}
       submitLabel="Account erstellen"

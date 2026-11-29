@@ -61,7 +61,7 @@ export function ImportModalButton(props: Props) {
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         <UploadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-        <span>Import</span>
+        <span>Importieren</span>
       </Button>
       <ImportModal open={open} onClose={() => setOpen(false)} {...props} />
     </>

@@ -52,7 +52,7 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       onClose={() => !pending && onClose()}
-      title="Invite Member"
+      title="Mitglied einladen"
       description="Einmaliger Einladungslink, 7 Tage gültig, ohne E-Mail-Versand."
     >
       {link ? (

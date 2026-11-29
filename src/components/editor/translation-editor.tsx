@@ -3,6 +3,10 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CreateKeyModal } from "@/components/keys/create-key-modal";
 import { DeleteKeyModal, EditKeyModal } from "@/components/keys/key-modals";
+import {
+  AutoTranslateModal,
+  type AutoTranslateRequest,
+} from "@/components/translation/auto-translate-modal";
 import { useToast } from "@/components/ui/toast";
 import type { EditorPageData, SourceKey } from "@/lib/editor/queries";
 import { EditorEmptyState } from "./editor-empty-state";
@@ -18,6 +22,7 @@ import {
   isOpen,
 } from "./key-status";
 import { TranslationPane } from "./translation-pane";
+import { useAutoTranslate } from "./use-auto-translate";
 import { useEditorKeys } from "./use-editor-keys";
 import { useEditorShortcuts } from "./use-editor-shortcuts";
 import { useKeyFilters } from "./use-key-filters";
@@ -47,6 +52,8 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
   const [editingKey, setEditingKey] = useState<SourceKey | null>(null);
   const [deletingKey, setDeletingKey] = useState<SourceKey | null>(null);
   const [inlineDescEditing, setInlineDescEditing] = useState(false);
+  const [bulkRequest, setBulkRequest] = useState<AutoTranslateRequest | null>(null);
+  const canTranslate = data.providers.length > 0;
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -78,7 +85,12 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
       toast("Übersetzung darf nicht leer sein.", "error");
       return;
     }
-    if (!hasUnsavedDraft(selectedKey, drafts) && getKeyStatus(selectedKey) === "translated") return;
+    // Saving unchanged machine output is the human review that clears its "AI" mark.
+    const needsSave =
+      hasUnsavedDraft(selectedKey, drafts) ||
+      getKeyStatus(selectedKey) !== "translated" ||
+      selectedKey.translation?.isMachineTranslated;
+    if (!needsSave) return;
 
     // Computed before the optimistic update changes the key's status.
     const nextOpenKey = findNextOpenKey(filteredKeys, selectedKey.id);
@@ -112,8 +124,20 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
     });
   }, []);
 
+  const { translate, translatingId } = useAutoTranslate({
+    projectId: data.project.id,
+    localeId: data.locale.id,
+    providerId: data.providers[0]?.id,
+    drafts,
+    setDraft: editorKeys.setDraft,
+  });
+  const translateCurrent = useCallback(() => {
+    if (selectedKey) void translate(selectedKey);
+  }, [selectedKey, translate]);
+
   useEditorShortcuts({
-    disabled: createOpen || Boolean(editingKey) || Boolean(deletingKey),
+    disabled: createOpen || Boolean(editingKey) || Boolean(deletingKey) || Boolean(bulkRequest),
+    onTranslate: canTranslate ? translateCurrent : undefined,
     saveDisabled: inlineDescEditing,
     onSearch: focusSearch,
     onSave: saveCurrent,
@@ -155,6 +179,10 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
           pendingSaves={editorKeys.pendingSaves}
           isAdmin={isAdmin}
           onOpenCreateKey={() => setCreateOpen(true)}
+          onAutoTranslate={
+            canTranslate ? (mode) => setBulkRequest({ mode, localeId: data.locale.id }) : undefined
+          }
+          missingCount={globalStats.untranslated}
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -203,6 +231,9 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
                 onChangeValue={(next) => editorKeys.setDraft(selectedKey.id, next)}
                 onDiscardDraft={() => editorKeys.discardDraft(selectedKey.id)}
                 onSave={saveCurrent}
+                onAutoTranslate={canTranslate ? translateCurrent : undefined}
+                translating={translatingId !== null}
+                translatingThis={translatingId === selectedKey.id}
                 onDescriptionSaved={editorKeys.setDescription}
                 onOpenEditKey={setEditingKey}
                 onOpenDeleteKey={setDeletingKey}
@@ -222,6 +253,17 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
           </main>
         </div>
       </div>
+
+      {bulkRequest && (
+        <AutoTranslateModal
+          projectId={data.project.id}
+          providers={data.providers}
+          locales={data.locales}
+          request={bulkRequest}
+          onSaved={editorKeys.applyMachineTranslations}
+          onClose={() => setBulkRequest(null)}
+        />
+      )}
 
       {isAdmin && createOpen && (
         <CreateKeyModal

@@ -7,10 +7,10 @@ import { KeyListRow } from "./key-list-row";
 import { ALL_NAMESPACES, type Drafts, type KeyFilter } from "./key-status";
 
 const FILTER_TABS: readonly { id: KeyFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "untranslated", label: "Missing" },
-  { id: "outdated", label: "Outdated" },
-  { id: "translated", label: "Done" },
+  { id: "all", label: "Alle" },
+  { id: "untranslated", label: "Fehlend" },
+  { id: "outdated", label: "Veraltet" },
+  { id: "translated", label: "Fertig" },
 ];
 
 export function KeyListSidebar({

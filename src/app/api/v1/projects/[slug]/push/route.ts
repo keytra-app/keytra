@@ -3,6 +3,9 @@ import { apiError, enumParam, namespaceParam, unauthorized } from "@/lib/api/htt
 import { flattenJson, InvalidJsonError } from "@/lib/i18n/json";
 import { syncSourceKeys } from "@/lib/i18n/sync";
 
+// Same order of magnitude as the UI import limit (5 MB file).
+const MAX_BODY_BYTES = 10 * 1024 * 1024;
+
 export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects/[slug]/push">) {
   const project = await authenticateApiKey(request, (await ctx.params).slug);
   if (!project) return unauthorized();
@@ -12,6 +15,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects
   if (!namespace) return apiError(400, "Invalid namespace.");
   const prune = enumParam(url, "prune", ["false", "true"]);
   if (!prune) return apiError(400, 'prune must be "true" or "false".');
+
+  // Checked before parsing; chunked bodies without a length are capped by the parse below.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return apiError(413, `Body must not exceed ${MAX_BODY_BYTES / 1024 / 1024} MB.`);
+  }
 
   let body: unknown;
   try {

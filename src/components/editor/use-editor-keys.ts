@@ -5,6 +5,7 @@ import type { KeyUpdate } from "@/components/keys/key-modals";
 import { useToast } from "@/components/ui/toast";
 import { saveTranslationAction } from "@/lib/editor/actions";
 import type { EditorKeyItem, EditorPageData, SourceKey } from "@/lib/editor/queries";
+import type { SavedMachineTranslation } from "@/lib/translation/shared";
 import { type Drafts, sortKeys, withoutDraft } from "./key-status";
 
 /** Client copy of the project's keys, unsaved drafts and optimistic translation saves. */
@@ -50,6 +51,7 @@ export function useEditorKeys(data: EditorPageData) {
           status: "translated",
           updatedAt: new Date().toISOString(),
           updatedByName: data.user.name,
+          isMachineTranslated: false,
         },
       }));
       discardDraft(keyId);
@@ -84,6 +86,30 @@ export function useEditorKeys(data: EditorPageData) {
         .finally(() => setPendingSaves((n) => Math.max(0, n - 1)));
     },
     [data.user.name, data.project.id, data.locale.id, patchKey, setDraft, discardDraft, toast],
+  );
+
+  /** Mirrors what a bulk run just saved; unsaved drafts stay untouched. */
+  const applyMachineTranslations = useCallback(
+    (saved: SavedMachineTranslation[]) => {
+      const byId = new Map(saved.map((s) => [s.keyId, s]));
+      setKeys((prev) =>
+        prev.map((k) => {
+          const next = byId.get(k.id);
+          if (!next) return k;
+          return {
+            ...k,
+            translation: {
+              value: next.value,
+              status: "translated",
+              updatedAt: next.updatedAt,
+              updatedByName: data.user.name,
+              isMachineTranslated: true,
+            },
+          };
+        }),
+      );
+    },
+    [data.user.name],
   );
 
   function addKey(created: SourceKey): EditorKeyItem {
@@ -121,6 +147,7 @@ export function useEditorKeys(data: EditorPageData) {
     setDraft,
     discardDraft,
     persistTranslation,
+    applyMachineTranslations,
     addKey,
     applyKeyUpdate,
     setDescription,

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, max, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
@@ -19,6 +19,7 @@ import {
   type TranslatorAccess,
 } from "@/lib/auth/session";
 import type { SourceKey } from "@/lib/editor/queries";
+import { listProviderOptions, type ProviderOption } from "@/lib/translation/providers";
 import {
   countTranslationsByLocale,
   getProjectProgress,
@@ -36,6 +37,8 @@ export type DashboardProject = {
   totalKeys: number;
   namespaces: string[];
   locales: LocaleProgress[];
+  /** Latest key or translation change, else project creation (ISO). */
+  updatedAt: string;
 };
 
 export type ProjectApiKeyRow = {
@@ -77,7 +80,10 @@ export type ProjectDetail = {
     description: string | null;
     sourceLocale: string;
     translatorAccess: TranslatorAccess;
+    translationContext: string | null;
   };
+  /** Empty hides all translation UI. */
+  providers: ProviderOption[];
   totalKeys: number;
   locales: LocaleProgress[];
   namespaces: string[];
@@ -120,6 +126,7 @@ export const getAccessibleProjects = cache(
           projectId: translationKeys.projectId,
           namespace: translationKeys.namespace,
           total: count(),
+          updatedAt: max(translationKeys.updatedAt),
         })
         .from(translationKeys)
         .where(inArray(translationKeys.projectId, projectIds))
@@ -145,6 +152,13 @@ export const getAccessibleProjects = cache(
         .filter((l) => l.projectId === project.id && l.code !== project.sourceLocale)
         .map((l) => toLocaleProgress(l, totalKeys, countsByLocale.get(l.id)));
 
+      // shortcut: deletions don't bump this, add projects.updatedAt if that matters.
+      const updatedAt = Math.max(
+        project.createdAt.getTime(),
+        ...namespaceCounts.map((row) => row.updatedAt?.getTime() ?? 0),
+        ...locales.map((l) => countsByLocale.get(l.id)?.updatedAt?.getTime() ?? 0),
+      );
+
       return {
         id: project.id,
         name: project.name,
@@ -155,6 +169,7 @@ export const getAccessibleProjects = cache(
         totalKeys,
         namespaces: namespaceCounts.map((row) => row.namespace),
         locales,
+        updatedAt: new Date(updatedAt).toISOString(),
       };
     });
   },
@@ -270,7 +285,7 @@ export async function getProjectDetailBySlug(
 
   const user = await requireProjectAccess(project.id);
 
-  const [progress, namespaceRows, adminData] = await Promise.all([
+  const [progress, namespaceRows, adminData, providers] = await Promise.all([
     getProjectProgress(project),
     db
       .selectDistinct({ namespace: translationKeys.namespace })
@@ -278,6 +293,7 @@ export async function getProjectDetailBySlug(
       .where(eq(translationKeys.projectId, project.id))
       .orderBy(asc(translationKeys.namespace)),
     user.role === "admin" ? getProjectAdminData(project.id) : null,
+    listProviderOptions(),
   ]);
 
   const keys = await getProjectKeysWithStats(
@@ -295,7 +311,9 @@ export async function getProjectDetailBySlug(
         description: project.description,
         sourceLocale: project.sourceLocale,
         translatorAccess: project.translatorAccess,
+        translationContext: user.role === "admin" ? project.translationContext : null,
       },
+      providers,
       totalKeys: progress.totalKeys,
       locales: progress.locales,
       namespaces: namespaceRows.map((r) => r.namespace),

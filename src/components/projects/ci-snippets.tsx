@@ -2,11 +2,25 @@
 
 import { useState } from "react";
 import { CopyButton } from "@/components/ui/copy-button";
-import { GitBranchIcon, TerminalIcon } from "@/components/ui/icons";
+import { BoltIcon, GitBranchIcon, TerminalIcon } from "@/components/ui/icons";
 
-type SnippetTab = "github-action" | "curl";
+type SnippetTab = "react" | "github-action" | "curl";
 
-function CodeBlock({ title, subtitle, code }: { title: string; subtitle?: string; code: string }) {
+const TABS = [
+  { key: "react", label: "@keytra/react", Icon: BoltIcon },
+  { key: "github-action", label: "GitHub Action", Icon: GitBranchIcon },
+  { key: "curl", label: "curl", Icon: TerminalIcon },
+] as const;
+
+export function CodeBlock({
+  title,
+  subtitle,
+  code,
+}: {
+  title: string;
+  subtitle?: string;
+  code: string;
+}) {
   return (
     <div className="overflow-hidden rounded-xl border border-[#E8E8EC] bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-[#ECECF0] bg-[#FAFAFC] px-4 py-2.5">
@@ -23,7 +37,7 @@ function CodeBlock({ title, subtitle, code }: { title: string; subtitle?: string
   );
 }
 
-/** Ready-to-paste GitHub Action workflows (keytra-app/keytra-action@v1) and curl commands. */
+/** Ready-to-paste @keytra/react setup, GitHub Action workflows (keytra-app/keytra-action@1) and curl. */
 export function CiSnippets({
   appUrl,
   projectSlug,
@@ -35,11 +49,52 @@ export function CiSnippets({
   sourceLocale: string;
   exampleTargetLocale: string;
 }) {
-  const [activeTab, setActiveTab] = useState<SnippetTab>("github-action");
+  const [activeTab, setActiveTab] = useState<SnippetTab>("react");
 
   const pushUrl = `${appUrl}/api/v1/projects/${projectSlug}/push`;
   const pullUrl = `${appUrl}/api/v1/projects/${projectSlug}/pull/${exampleTargetLocale}`;
   const statusUrl = `${appUrl}/api/v1/projects/${projectSlug}/status`;
+
+  const reactConfig = `// keytra.config.ts
+import { defineConfig } from "@keytra/react/config";
+
+export default defineConfig({
+  url: "${appUrl}",
+  project: "${projectSlug}",
+  // The API key is read from KEYTRA_API_KEY (e.g. in .env.local). Do not commit it.
+  sourceLocale: "${sourceLocale}",
+  paths: {
+    source: "locales/{locale}.json",
+    output: "locales/{locale}.json",
+  },
+  types: "keytra.d.ts",
+});`;
+
+  const reactCli = `pnpm add @keytra/react
+echo "KEYTRA_API_KEY=ktr_…" >> .env.local
+
+pnpm keytra push     # upload locales/${sourceLocale}.json
+pnpm keytra pull     # download translations + keytra.d.ts
+pnpm keytra status   # progress per locale (--fail-on-incomplete for CI)`;
+
+  const reactUsage = `"use client";
+
+import { KeytraProvider, useT } from "@keytra/react";
+import source from "./locales/${sourceLocale}.json";
+import messages from "./locales/${exampleTargetLocale}.json";
+
+export function App() {
+  return (
+    <KeytraProvider locale="${exampleTargetLocale}" messages={messages} fallbackMessages={source}>
+      <Greeting />
+    </KeytraProvider>
+  );
+}
+
+function Greeting() {
+  const t = useT();
+  return <h1>{t("home.title")}</h1>;
+}`;
 
   const githubPushYaml = `name: Keytra Push
 
@@ -60,7 +115,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: keytra-app/keytra-action@v1
+      - uses: keytra-app/keytra-action@1
         with:
           url: \${{ vars.KEYTRA_URL }}
           api-key: \${{ secrets.KEYTRA_API_KEY }}
@@ -88,7 +143,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - id: keytra
-        uses: keytra-app/keytra-action@v1
+        uses: keytra-app/keytra-action@1
         with:
           url: \${{ vars.KEYTRA_URL }}
           api-key: \${{ secrets.KEYTRA_API_KEY }}
@@ -136,38 +191,33 @@ jobs:
           aria-label="CI/CD-Format"
           className="inline-flex rounded-lg border border-[#E4E4EA] bg-[#F4F4F6] p-0.5"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "github-action"}
-            onClick={() => setActiveTab("github-action")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-              activeTab === "github-action"
-                ? "bg-white text-[#141416] shadow-[0_1px_2px_rgba(20,20,22,0.06)]"
-                : "text-[#71717A] hover:text-[#141416]"
-            }`}
-          >
-            <GitBranchIcon className="h-3.5 w-3.5" />
-            <span>GitHub Action</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "curl"}
-            onClick={() => setActiveTab("curl")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-              activeTab === "curl"
-                ? "bg-white text-[#141416] shadow-[0_1px_2px_rgba(20,20,22,0.06)]"
-                : "text-[#71717A] hover:text-[#141416]"
-            }`}
-          >
-            <TerminalIcon className="h-3.5 w-3.5" />
-            <span>curl</span>
-          </button>
+          {TABS.map(({ key, label, Icon }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === key}
+              onClick={() => setActiveTab(key)}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === key
+                  ? "bg-white text-[#141416] shadow-[0_1px_2px_rgba(20,20,22,0.06)]"
+                  : "text-[#71717A] hover:text-[#141416]"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {activeTab === "github-action" ? (
+      {activeTab === "react" ? (
+        <div className="space-y-3">
+          <CodeBlock title="Konfiguration" subtitle="keytra.config.ts" code={reactConfig} />
+          <CodeBlock title="Installieren & synchronisieren" subtitle="CLI" code={reactCli} />
+          <CodeBlock title="In React verwenden" subtitle="app.tsx" code={reactUsage} />
+        </div>
+      ) : activeTab === "github-action" ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E8E8EC] bg-[#FAFAFC] px-4 py-2.5 text-xs text-[#52525B]">
             <span>
@@ -180,13 +230,13 @@ jobs:
           </div>
 
           <CodeBlock
-            title="Push Source Keys"
-            subtitle=".github/workflows/keytra-push.yml · keytra-app/keytra-action@v1"
+            title="Source-Keys pushen"
+            subtitle=".github/workflows/keytra-push.yml · keytra-app/keytra-action@1"
             code={githubPushYaml}
           />
           <CodeBlock
-            title="Pull Translations & Open PR"
-            subtitle=".github/workflows/keytra-pull.yml · keytra-app/keytra-action@v1"
+            title="Übersetzungen pullen & PR öffnen"
+            subtitle=".github/workflows/keytra-pull.yml · keytra-app/keytra-action@1"
             code={githubPullPrYaml}
           />
         </div>

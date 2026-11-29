@@ -1,4 +1,4 @@
-import { asc, count, eq, inArray } from "drizzle-orm";
+import { asc, count, eq, inArray, max } from "drizzle-orm";
 import { db } from "@/db";
 import { projectLocales, translationKeys, translations } from "@/db/schema";
 import { formatPercentage } from "@/lib/i18n/locales";
@@ -14,7 +14,7 @@ export type LocaleProgress = {
   percentage: number;
 };
 
-type StatusCounts = { translated: number; outdated: number };
+type StatusCounts = { translated: number; outdated: number; updatedAt?: Date };
 
 const NO_TRANSLATIONS: StatusCounts = { translated: 0, outdated: 0 };
 
@@ -23,7 +23,12 @@ export async function countTranslationsByLocale(
   projectIds: string[],
 ): Promise<Map<string, StatusCounts>> {
   const rows = await db
-    .select({ localeId: translations.localeId, status: translations.status, n: count() })
+    .select({
+      localeId: translations.localeId,
+      status: translations.status,
+      n: count(),
+      updatedAt: max(translations.updatedAt),
+    })
     .from(translations)
     .innerJoin(translationKeys, eq(translationKeys.id, translations.keyId))
     .where(inArray(translationKeys.projectId, projectIds))
@@ -33,6 +38,9 @@ export async function countTranslationsByLocale(
   for (const row of rows) {
     const entry = byLocale.get(row.localeId) ?? { ...NO_TRANSLATIONS };
     entry[row.status] = row.n;
+    if (row.updatedAt && !(entry.updatedAt && entry.updatedAt > row.updatedAt)) {
+      entry.updatedAt = row.updatedAt;
+    }
     byLocale.set(row.localeId, entry);
   }
   return byLocale;

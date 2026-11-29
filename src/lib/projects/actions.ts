@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
 import { apiKeys, projectLocales, projects } from "@/db/schema";
-import type { ActionResult } from "@/lib/action-result";
+import { type ActionResult, asText } from "@/lib/action-result";
 import { generateApiKey } from "@/lib/api/auth";
 import { requireAdmin, type TranslatorAccess, UUID_RE } from "@/lib/auth/session";
 import { isValidLocaleCode, isValidSlug, resolveLocaleName } from "@/lib/i18n/locales";
@@ -25,10 +25,10 @@ export async function createProjectAction(input: {
 }): Promise<ActionResult<{ slug: string }>> {
   await requireAdmin();
 
-  const name = input.name.trim();
-  const slug = input.slug.trim().toLowerCase();
-  const description = input.description?.trim() || null;
-  const sourceLocale = input.sourceLocale.trim();
+  const name = asText(input.name).trim();
+  const slug = asText(input.slug).trim().toLowerCase();
+  const description = asText(input.description).trim() || null;
+  const sourceLocale = asText(input.sourceLocale).trim();
 
   if (!name || name.length > 100) {
     return { ok: false, error: "Projektname muss zwischen 1 und 100 Zeichen lang sein." };
@@ -67,7 +67,7 @@ export async function addLocaleAction(input: {
 
   if (!UUID_RE.test(input.projectId)) return INVALID_PROJECT_ID;
 
-  const code = input.code.trim();
+  const code = asText(input.code).trim();
   if (!isValidLocaleCode(code)) {
     return { ok: false, error: "Ungültiger Locale-Code (z. B. de, fr, pt-BR)." };
   }
@@ -82,7 +82,7 @@ export async function addLocaleAction(input: {
   try {
     await db
       .insert(projectLocales)
-      .values({ projectId: project.id, code, name: resolveLocaleName(code, input.name) });
+      .values({ projectId: project.id, code, name: resolveLocaleName(code, asText(input.name)) });
   } catch (e) {
     if (isUniqueViolation(e)) {
       return { ok: false, error: `Die Sprache „${code}“ existiert bereits im Projekt.` };
@@ -130,7 +130,10 @@ export async function updateProjectAccessAction(input: {
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
-  const memberIds = [...new Set(input.memberIds.filter((id) => UUID_RE.test(id)))];
+  if (!Array.isArray(input.memberIds)) return { ok: false, error: "Ungültige Mitgliederliste." };
+  const memberIds = [
+    ...new Set(input.memberIds.filter((id) => typeof id === "string" && UUID_RE.test(id))),
+  ];
   await replaceProjectAccess(project.id, input.translatorAccess, memberIds);
 
   revalidateProject(project.slug);
@@ -145,7 +148,7 @@ export async function createApiKeyAction(input: {
 
   if (!UUID_RE.test(input.projectId)) return INVALID_PROJECT_ID;
 
-  const name = input.name.trim();
+  const name = asText(input.name).trim();
   if (!name || name.length > 80) {
     return { ok: false, error: "Bitte einen Namen (1–80 Zeichen) für den API-Key angeben." };
   }
@@ -190,7 +193,7 @@ export async function deleteProjectAction(input: {
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
-  if (input.confirmSlug.trim() !== project.slug) {
+  if (asText(input.confirmSlug).trim() !== project.slug) {
     return { ok: false, error: `Bitte gib exakt „${project.slug}“ zur Bestätigung ein.` };
   }
 
@@ -198,4 +201,32 @@ export async function deleteProjectAction(input: {
 
   revalidatePath("/");
   redirect("/");
+}
+
+const MAX_CONTEXT_LENGTH = 2000;
+
+export async function updateTranslationContextAction(input: {
+  projectId: string;
+  translationContext: string;
+}): Promise<ActionResult> {
+  await requireAdmin();
+  if (!UUID_RE.test(input.projectId)) return INVALID_PROJECT_ID;
+
+  const value = typeof input.translationContext === "string" ? input.translationContext : null;
+  if (value === null || value.length > MAX_CONTEXT_LENGTH || value.includes("\0")) {
+    return {
+      ok: false,
+      error: `Kontext darf maximal ${MAX_CONTEXT_LENGTH} Zeichen lang sein.`,
+    };
+  }
+
+  const project = await findProjectById(input.projectId);
+  if (!project) return PROJECT_NOT_FOUND;
+
+  await db
+    .update(projects)
+    .set({ translationContext: value.trim() || null })
+    .where(eq(projects.id, project.id));
+  revalidateProject(project.slug);
+  return { ok: true };
 }

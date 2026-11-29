@@ -10,6 +10,8 @@ import {
   type SidebarProject,
 } from "@/components/dashboard/quick-actions-modal";
 import { CreateKeyModal } from "@/components/keys/create-key-modal";
+import { SidebarVersion } from "@/components/system/sidebar-version";
+import { UpdateModal } from "@/components/system/update-modal";
 import {
   ArrowUpRightIcon,
   BoltIcon,
@@ -18,11 +20,13 @@ import {
   LogOutIcon,
   MenuIcon,
   PanelLeftIcon,
+  SparklesIcon,
   UsersIcon,
   XIcon,
 } from "@/components/ui/icons";
 import { logoutAction } from "@/lib/auth/actions";
 import type { CurrentUser } from "@/lib/auth/session";
+import type { UpdateStatus } from "@/lib/version";
 
 const MAX_SIDEBAR_PROJECTS = 5;
 const API_DOCS_URL = "https://github.com/keytra-app/keytra#readme";
@@ -41,10 +45,15 @@ function roleLabel(role: CurrentUser["role"]): string {
 export function AppShell({
   user,
   projects,
+  version,
+  updateCheck,
   children,
 }: {
   user: CurrentUser;
   projects: SidebarProject[];
+  version: string;
+  /** Admins only. Streamed, so GitHub never delays the page. */
+  updateCheck: Promise<UpdateStatus> | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -53,13 +62,20 @@ export function AppShell({
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [createKeyOpen, setCreateKeyOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [update, setUpdate] = useState<UpdateStatus | null>(null);
 
   const isAdmin = user.role === "admin";
   const sidebarProjects = projects.slice(0, MAX_SIDEBAR_PROJECTS);
   const isDashboardActive = pathname === "/";
   const isUsersActive = pathname.startsWith("/settings/users");
+  const isTranslationActive = pathname.startsWith("/settings/translation");
 
-  // Open Quick Actions on "/" outside editable fields.
+  useEffect(() => {
+    void updateCheck?.then(setUpdate);
+  }, [updateCheck]);
+
+  // Open the quick actions on "/" outside editable fields.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && mobileOpen) {
@@ -73,8 +89,8 @@ export function AppShell({
         !e.ctrlKey &&
         !e.altKey &&
         !isEditableTarget(e.target) &&
-        !createProjectOpen &&
-        !createKeyOpen
+        // Any open dialog (also those of the pages) keeps "/" for itself.
+        !document.querySelector('[aria-modal="true"]')
       ) {
         e.preventDefault();
         setMobileOpen(false);
@@ -84,14 +100,28 @@ export function AppShell({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [createKeyOpen, createProjectOpen, mobileOpen]);
+  }, [mobileOpen]);
 
   function openQuickActions() {
     setMobileOpen(false);
     setQuickActionsOpen(true);
   }
 
+  function openUpdate() {
+    setMobileOpen(false);
+    setUpdateOpen(true);
+  }
+
   function renderSidebarContent(isCompact: boolean, isMobile = false) {
+    const versionLabel = (
+      <SidebarVersion
+        version={version}
+        updateAvailable={update?.status === "ok" && update.updateAvailable}
+        compact={isCompact}
+        onOpen={isAdmin ? openUpdate : undefined}
+      />
+    );
+
     return (
       <div className="flex h-full flex-col">
         {/* Top brand bar + collapse/close */}
@@ -153,15 +183,15 @@ export function AppShell({
           <button
             type="button"
             onClick={openQuickActions}
-            title="Quick Actions (/)"
-            aria-label="Quick Actions öffnen"
+            title="Schnellaktionen (/)"
+            aria-label="Schnellaktionen öffnen"
             className={`flex h-9 w-full items-center rounded-lg border border-[#E4E4EA] bg-white text-xs font-medium text-[#52525B] shadow-[0_1px_2px_rgba(20,20,22,0.03)] transition-colors hover:border-[#D4D4DC] hover:text-[#141416] cursor-pointer ${
               isCompact ? "justify-center px-0" : "justify-between px-2.5"
             }`}
           >
             <span className="flex items-center gap-2">
               <BoltIcon className="h-3.5 w-3.5 shrink-0 text-[#141416]" />
-              {!isCompact && <span>Quick Actions</span>}
+              {!isCompact && <span>Schnellaktionen</span>}
             </span>
             {!isCompact && (
               <kbd className="rounded border border-[#E8E8EC] bg-[#F4F4F6] px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-[#8E8E98]">
@@ -172,11 +202,14 @@ export function AppShell({
         </div>
 
         {/* Scrollable Workspace & Team sections */}
-        <nav aria-label="Hauptnavigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-1">
+        <nav
+          aria-label="Hauptnavigation"
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-1"
+        >
           {/* Workspace Section */}
           <div>
             {!isCompact && (
-              <p className="mb-1.5 px-2.5 text-[11px] font-medium text-[#8E8E98]">Workspace</p>
+              <p className="mb-1.5 px-2.5 text-[11px] font-medium text-[#8E8E98]">Arbeitsbereich</p>
             )}
             <div className="space-y-0.5">
               <Link
@@ -217,7 +250,7 @@ export function AppShell({
             <div className="mt-3">
               {!isCompact && (
                 <div className="mb-1 flex items-center justify-between px-2.5">
-                  <span className="text-[11px] font-medium text-[#8E8E98]">Projects</span>
+                  <span className="text-[11px] font-medium text-[#8E8E98]">Projekte</span>
                   {projects.length > MAX_SIDEBAR_PROJECTS && (
                     <Link
                       href="/"
@@ -283,7 +316,7 @@ export function AppShell({
                 <Link
                   href="/settings/users"
                   onClick={() => isMobile && setMobileOpen(false)}
-                  title={isCompact ? "Members & Invites" : undefined}
+                  title={isCompact ? "Mitglieder & Einladungen" : undefined}
                   className={`flex h-8.5 items-center rounded-lg transition-colors ${
                     isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
                   } ${
@@ -297,7 +330,29 @@ export function AppShell({
                       isUsersActive ? "text-[#141416]" : "text-[#71717A]"
                     }`}
                   />
-                  {!isCompact && <span className="truncate text-[13px]">Members & Invites</span>}
+                  {!isCompact && (
+                    <span className="truncate text-[13px]">Mitglieder & Einladungen</span>
+                  )}
+                </Link>
+
+                <Link
+                  href="/settings/translation"
+                  onClick={() => isMobile && setMobileOpen(false)}
+                  title={isCompact ? "KI & Übersetzung" : undefined}
+                  className={`flex h-8.5 items-center rounded-lg transition-colors ${
+                    isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
+                  } ${
+                    isTranslationActive
+                      ? "bg-[#EAEAEF] font-medium text-[#141416]"
+                      : "text-[#52525B] hover:bg-[#EAEAEF]/65 hover:text-[#141416]"
+                  }`}
+                >
+                  <SparklesIcon
+                    className={`h-4 w-4 shrink-0 ${
+                      isTranslationActive ? "text-[#141416]" : "text-[#71717A]"
+                    }`}
+                  />
+                  {!isCompact && <span className="truncate text-[13px]">KI & Übersetzung</span>}
                 </Link>
 
                 <a
@@ -311,7 +366,7 @@ export function AppShell({
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <BookOpenIcon className="h-4 w-4 shrink-0 text-[#71717A]" />
-                    {!isCompact && <span className="truncate text-[13px]">API Docs</span>}
+                    {!isCompact && <span className="truncate text-[13px]">API-Doku</span>}
                   </span>
                   {!isCompact && (
                     <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0 text-[#8E8E98]" />
@@ -339,10 +394,15 @@ export function AppShell({
               {!isCompact && (
                 <div className="min-w-0">
                   <p className="truncate text-xs font-medium text-[#141416]">{user.name}</p>
-                  <p className="truncate text-[11px] text-[#8E8E98]">{roleLabel(user.role)}</p>
+                  <div className="flex items-center gap-1 text-[11px] text-[#8E8E98]">
+                    <span className="truncate">{roleLabel(user.role)}</span>
+                    <span aria-hidden="true">·</span>
+                    {versionLabel}
+                  </div>
                 </div>
               )}
             </div>
+            {isCompact && versionLabel}
 
             <form action={logoutAction}>
               <button
@@ -384,7 +444,7 @@ export function AppShell({
         <button
           type="button"
           onClick={openQuickActions}
-          aria-label="Quick Actions öffnen"
+          aria-label="Schnellaktionen öffnen"
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E4E4EA] bg-white px-2.5 text-xs font-medium text-[#52525B] shadow-[0_1px_2px_rgba(20,20,22,0.03)] cursor-pointer"
         >
           <BoltIcon className="h-3.5 w-3.5 text-[#141416]" />
@@ -416,8 +476,8 @@ export function AppShell({
       </aside>
 
       {/* Right Inset White Main Panel */}
-      <div className="flex min-w-0 flex-1 flex-col lg:py-2.5 lg:pr-2.5">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-[#E8E8EC] bg-white lg:rounded-2xl lg:border lg:shadow-[var(--shadow-panel)]">
+      <div className="flex min-w-0 flex-1 flex-col bg-[#F4F4F6] md:p-2.5 lg:pl-0">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-[#E8E8EC] bg-white md:rounded-2xl md:border md:shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <main className="flex flex-1 flex-col overflow-y-auto">{children}</main>
         </div>
       </div>
@@ -430,6 +490,15 @@ export function AppShell({
           isAdmin={isAdmin}
           onCreateProject={() => setCreateProjectOpen(true)}
           onCreateKey={() => setCreateKeyOpen(true)}
+        />
+      )}
+
+      {isAdmin && updateOpen && (
+        <UpdateModal
+          currentVersion={version}
+          update={update}
+          onChecked={setUpdate}
+          onClose={() => setUpdateOpen(false)}
         />
       )}
 

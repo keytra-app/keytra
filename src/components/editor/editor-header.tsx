@@ -3,19 +3,23 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AutoTranslateMenu } from "@/components/translation/auto-translate-menu";
 import { Button } from "@/components/ui/button";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "@/components/ui/icons";
 import { TickGauge } from "@/components/ui/metric-visuals";
 import type { EditorLocaleOption } from "@/lib/editor/queries";
 import { formatPercent } from "@/lib/format";
 import { formatPercentage } from "@/lib/i18n/locales";
+import type { TranslateMode } from "@/lib/translation/shared";
 
 const SHORTCUTS = [
-  { label: "Save & Next", keys: ["⌘", "↵"] },
+  { label: "Speichern & weiter", keys: ["⌘", "↵"] },
   { label: "Vorheriger Key", keys: ["Alt", "↑"] },
   { label: "Nächster Key", keys: ["Alt", "↓"] },
   { label: "Keys durchsuchen", keys: ["⌘", "K"] },
 ] as const;
+
+const TRANSLATE_SHORTCUT = { label: "Automatisch übersetzen", keys: ["⌘", "⇧", "T"] } as const;
 
 export function EditorHeader({
   projectName,
@@ -29,6 +33,8 @@ export function EditorHeader({
   pendingSaves,
   isAdmin,
   onOpenCreateKey,
+  onAutoTranslate,
+  missingCount,
 }: {
   projectName: string;
   projectSlug: string;
@@ -41,6 +47,9 @@ export function EditorHeader({
   pendingSaves: number;
   isAdmin: boolean;
   onOpenCreateKey: () => void;
+  /** Omitted without a configured provider. */
+  onAutoTranslate?: (mode: TranslateMode) => void;
+  missingCount: number;
 }) {
   const router = useRouter();
   const [localeMenuOpen, setLocaleMenuOpen] = useState(false);
@@ -135,7 +144,7 @@ export function EditorHeader({
                 activePercent >= 100 && totalCount > 0 ? "text-[#1B7A43]" : "text-[#8E8E98]"
               }`}
             >
-              {formatPercent(activePercent)}
+              {formatPercent(totalCount > 0 ? activePercent : null)}
             </span>
             <ChevronDownIcon
               className={`h-3.5 w-3.5 shrink-0 text-[#8E8E98] transition-transform ${
@@ -198,7 +207,7 @@ export function EditorHeader({
                           isComplete ? "text-[#1B7A43]" : "text-[#8E8E98]"
                         }`}
                       >
-                        {formatPercent(pct)}
+                        {formatPercent(totalCount > 0 ? pct : null)}
                       </span>
                     </button>
                   );
@@ -212,7 +221,7 @@ export function EditorHeader({
       {/* Center: Compact Live Progress with TickGauge */}
       <div
         className="flex shrink-0 items-center justify-center gap-2.5 rounded-lg border border-[#ECECF0] bg-[#FAFAFC] px-2.5 py-1.5"
-        title={`${translatedCount} von ${totalCount} übersetzt (${formatPercent(activePercent)})${
+        title={`${translatedCount} von ${totalCount} übersetzt (${formatPercent(totalCount > 0 ? activePercent : null)})${
           outdatedCount > 0 ? ` · ${outdatedCount} veraltet` : ""
         }`}
       >
@@ -229,7 +238,7 @@ export function EditorHeader({
           <span className="font-mono font-semibold text-[#141416]">{translatedCount}</span>
           <span className="mx-0.5 text-[#B4B4BE]">/</span>
           <span className="font-mono text-[#52525B]">{totalCount}</span>
-          <span className="ml-1 hidden md:inline">translated</span>
+          <span className="ml-1 hidden md:inline">übersetzt</span>
         </span>
       </div>
 
@@ -245,10 +254,18 @@ export function EditorHeader({
           </span>
         )}
 
+        {onAutoTranslate && (
+          <AutoTranslateMenu
+            missing={missingCount}
+            outdated={outdatedCount}
+            onSelect={onAutoTranslate}
+          />
+        )}
+
         {isAdmin && (
           <Button variant="primary" size="sm" onClick={onOpenCreateKey}>
             <PlusIcon className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">New Key</span>
+            <span className="hidden sm:inline">Neuer Key</span>
           </Button>
         )}
 
@@ -279,30 +296,32 @@ export function EditorHeader({
                 className="w-64 rounded-xl border border-[#E8E8EC] bg-white p-3 shadow-[var(--shadow-floating)]"
               >
                 <p className="mb-2 text-[10px] font-semibold tracking-[0.04em] text-[#8E8E98] uppercase">
-                  Keyboard Shortcuts
+                  Tastenkürzel
                 </p>
                 <div className="space-y-1.5">
-                  {SHORTCUTS.map((shortcut) => (
-                    <div
-                      key={shortcut.label}
-                      className="flex items-center justify-between gap-3 text-xs"
-                    >
-                      <span className="text-[#52525B]">{shortcut.label}</span>
-                      <span className="flex items-center gap-1">
-                        {shortcut.keys.map((key) => (
-                          <kbd
-                            key={key}
-                            className="rounded border border-[#E4E4EA] bg-[#F4F4F6] px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-[#141416]"
-                          >
-                            {key}
-                          </kbd>
-                        ))}
-                      </span>
-                    </div>
-                  ))}
+                  {[...SHORTCUTS, ...(onAutoTranslate ? [TRANSLATE_SHORTCUT] : [])].map(
+                    (shortcut) => (
+                      <div
+                        key={shortcut.label}
+                        className="flex items-center justify-between gap-3 text-xs"
+                      >
+                        <span className="text-[#52525B]">{shortcut.label}</span>
+                        <span className="flex items-center gap-1">
+                          {shortcut.keys.map((key) => (
+                            <kbd
+                              key={key}
+                              className="rounded border border-[#E4E4EA] bg-[#F4F4F6] px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-[#141416]"
+                            >
+                              {key}
+                            </kbd>
+                          ))}
+                        </span>
+                      </div>
+                    ),
+                  )}
                 </div>
                 <p className="mt-2.5 border-t border-[#F0F0F4] pt-2 text-[11px] text-[#8E8E98]">
-                  Unter Windows/Linux <span className="font-mono text-[#52525B]">Ctrl</span> statt{" "}
+                  Unter Windows/Linux <span className="font-mono text-[#52525B]">Strg</span> statt{" "}
                   <span className="font-mono text-[#52525B]">⌘</span>
                 </p>
               </div>

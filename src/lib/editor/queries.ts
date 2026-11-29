@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { projectLocales, projects, translationKeys, translations, users } from "@/db/schema";
 import { type CurrentUser, requireAuth, requireProjectAccess } from "@/lib/auth/session";
 import { formatPercentage } from "@/lib/i18n/locales";
+import { listProviderOptions, type ProviderOption } from "@/lib/translation/providers";
 
 export type EditorTranslationStatus = "untranslated" | "outdated" | "translated";
 
@@ -18,6 +19,7 @@ export type EditorTranslation = {
   status: "translated" | "outdated";
   updatedAt: string;
   updatedByName: string | null;
+  isMachineTranslated: boolean;
 };
 
 export type SourceKey = {
@@ -52,6 +54,8 @@ export type EditorPageData = {
   locale: EditorLocaleOption;
   locales: EditorLocaleOption[];
   keys: EditorKeyItem[];
+  /** Empty hides all translation UI. */
+  providers: ProviderOption[];
 };
 
 type TranslationRow = {
@@ -61,6 +65,7 @@ type TranslationRow = {
   status: "translated" | "outdated";
   updatedAt: Date;
   updatedByName: string | null;
+  isMachineTranslated: boolean;
 };
 
 async function findProjectBySlug(slug: string) {
@@ -96,6 +101,7 @@ async function loadKeysAndTranslations(projectId: string) {
         localeId: translations.localeId,
         value: translations.value,
         status: translations.status,
+        isMachineTranslated: translations.isMachineTranslated,
         updatedAt: translations.updatedAt,
         updatedByName: users.name,
       })
@@ -127,6 +133,7 @@ function buildEditorKeys(
         status: row.status,
         updatedAt: row.updatedAt.toISOString(),
         updatedByName: row.updatedByName,
+        isMachineTranslated: row.isMachineTranslated,
       });
       continue;
     }
@@ -165,7 +172,10 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
   const activeLocale = targetLocales.find((l) => l.code === localeCode);
   if (!activeLocale) notFound();
 
-  const [keyRows, translationRows] = await loadKeysAndTranslations(project.id);
+  const [[keyRows, translationRows], providers] = await Promise.all([
+    loadKeysAndTranslations(project.id),
+    listProviderOptions(),
+  ]);
 
   const translatedByLocale = new Map<string, number>();
   for (const row of translationRows) {
@@ -195,6 +205,7 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
     project,
     locale: activeLocaleOption,
     locales: localeOptions,
+    providers,
     keys: buildEditorKeys(keyRows, translationRows, activeLocale.id, localeOptions),
   };
 }

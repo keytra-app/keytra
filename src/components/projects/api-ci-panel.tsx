@@ -203,9 +203,9 @@ function ApiKeyTable({
         <thead>
           <tr className="border-b border-[#ECECF0] bg-[#FAFAFC] text-[11px] font-medium tracking-[0.04em] text-[#8E8E98] uppercase">
             <th className="px-4 py-2.5 font-medium">Name</th>
-            <th className="px-4 py-2.5 font-medium">Prefix</th>
-            <th className="px-4 py-2.5 font-medium">Last used</th>
-            <th className="px-4 py-2.5 text-right font-medium">Action</th>
+            <th className="px-4 py-2.5 font-medium">Präfix</th>
+            <th className="px-4 py-2.5 font-medium">Zuletzt genutzt</th>
+            <th className="px-4 py-2.5 text-right font-medium">Aktion</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#EFEFF3]">

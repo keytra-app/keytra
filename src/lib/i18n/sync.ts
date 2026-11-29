@@ -225,7 +225,12 @@ export async function importTargetTranslations({
         .values(batch)
         .onConflictDoUpdate({
           target: [translations.keyId, translations.localeId],
-          set: { value: sql`excluded.value`, status: "translated", updatedBy: null },
+          set: {
+            value: sql`excluded.value`,
+            status: "translated",
+            isMachineTranslated: false,
+            updatedBy: null,
+          },
         });
     }
     return result;

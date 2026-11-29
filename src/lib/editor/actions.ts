@@ -1,6 +1,6 @@
 "use server";
 
-import type { ActionResult } from "@/lib/action-result";
+import { type ActionResult, asText } from "@/lib/action-result";
 import { requireAdmin, requireProjectAccess, UUID_RE } from "@/lib/auth/session";
 import { findProjectById, revalidateProject } from "@/lib/projects/lookup";
 import {
@@ -70,9 +70,9 @@ export async function createKeyAction(input: {
 
   if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Ungültige Projekt-ID." };
 
-  const namespace = (input.namespace ?? "").trim() || "default";
-  const key = input.key.trim();
-  const description = input.description?.trim() || null;
+  const namespace = asText(input.namespace).trim() || "default";
+  const key = asText(input.key).trim();
+  const description = asText(input.description).trim() || null;
 
   if (namespace.length > MAX_NAMESPACE_LENGTH || namespace.includes("\0")) {
     return {
@@ -120,7 +120,7 @@ export async function updateKeyAction(input: {
   }
 
   const description =
-    input.description === undefined ? undefined : input.description?.trim() || null;
+    input.description === undefined ? undefined : asText(input.description).trim() || null;
   if (description !== undefined && !isValidDescription(description)) return DESCRIPTION_TOO_LONG;
 
   const project = await findProjectById(input.projectId);
