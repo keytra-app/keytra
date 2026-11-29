@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { PlusIcon } from "@/components/ui/icons";
+import { CheckIcon, KeyIcon, PlusIcon } from "@/components/ui/icons";
 import type { KeyFilter } from "./key-status";
 
 const FILTER_DONE_TITLE: Partial<Record<KeyFilter, string>> = {
@@ -23,18 +23,32 @@ export function EditorEmptyState({
   onCreateKey: () => void;
   onResetFilters: () => void;
 }) {
+  const isAllDone = hasKeys && (filter === "untranslated" || filter === "outdated");
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+      <div
+        className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
+          isAllDone
+            ? "border-[#C6EAD3] bg-[#E6F6EC] text-[#1B7A43]"
+            : "border-[#E8E8EC] bg-white text-[#8E8E98]"
+        }`}
+      >
+        {isAllDone ? <CheckIcon className="h-4.5 w-4.5" /> : <KeyIcon className="h-4.5 w-4.5" />}
+      </div>
+
       {hasKeys ? (
         <>
-          <p className="text-sm font-medium text-zinc-200">
-            {FILTER_DONE_TITLE[filter] ?? "Kein Key ausgewählt"}
-          </p>
-          <p className="max-w-xs text-xs text-zinc-500">
-            {isFiltered
-              ? "Wechsle den Filter oder leere die Suche, um weitere Keys anzuzeigen."
-              : "Wähle links einen Key aus der Liste aus."}
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-[#141416]">
+              {FILTER_DONE_TITLE[filter] ?? "Kein Key ausgewählt"}
+            </p>
+            <p className="max-w-xs text-xs text-[#71717A]">
+              {isFiltered
+                ? "Wechsle den Filter oder leere die Suche, um weitere Keys anzuzeigen."
+                : "Wähle links einen Key aus der Liste aus."}
+            </p>
+          </div>
           {isFiltered && (
             <Button variant="secondary" size="xs" onClick={onResetFilters}>
               Filter zurücksetzen
@@ -43,12 +57,14 @@ export function EditorEmptyState({
         </>
       ) : (
         <>
-          <p className="text-sm font-medium text-zinc-200">Noch keine Keys im Projekt</p>
-          <p className="max-w-sm text-xs text-zinc-500">
-            {isAdmin
-              ? "Lege deinen ersten Key direkt hier an oder pushe deine Source-Datei über die API."
-              : "Ein Administrator hat noch keine Übersetzungs-Keys angelegt."}
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-[#141416]">Noch keine Keys im Projekt</p>
+            <p className="max-w-sm text-xs text-[#71717A]">
+              {isAdmin
+                ? "Lege deinen ersten Key direkt hier an oder pushe deine Source-Datei über die API."
+                : "Ein Administrator hat noch keine Übersetzungs-Keys angelegt."}
+            </p>
+          </div>
           {isAdmin && (
             <Button variant="primary" size="sm" className="mt-1" onClick={onCreateKey}>
               <PlusIcon className="h-3.5 w-3.5" />

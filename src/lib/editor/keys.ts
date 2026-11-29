@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
 import { projectLocales, projects, translationKeys, translations } from "@/db/schema";
@@ -161,4 +161,43 @@ export async function deleteKey(projectId: string, keyId: string): Promise<boole
     .where(keyInProject(projectId, keyId))
     .returning({ id: translationKeys.id });
   return deleted.length > 0;
+}
+
+/** Marks all currently translated translations of the given project keys as outdated. */
+export async function markKeysOutdated(
+  projectId: string,
+  keyIds: string[],
+): Promise<{ matchedKeys: number; updatedTranslations: number }> {
+  if (keyIds.length === 0) return { matchedKeys: 0, updatedTranslations: 0 };
+
+  return db.transaction(async (tx) => {
+    await lockProject(tx, projectId);
+    const owned = await tx
+      .select({ id: translationKeys.id })
+      .from(translationKeys)
+      .where(and(eq(translationKeys.projectId, projectId), inArray(translationKeys.id, keyIds)));
+
+    if (owned.length === 0) return { matchedKeys: 0, updatedTranslations: 0 };
+
+    const ownedIds = owned.map((row) => row.id);
+    const updated = await tx
+      .update(translations)
+      .set({ status: "outdated" })
+      .where(and(inArray(translations.keyId, ownedIds), eq(translations.status, "translated")))
+      .returning({ id: translations.id });
+
+    return { matchedKeys: ownedIds.length, updatedTranslations: updated.length };
+  });
+}
+
+/** Deletes multiple keys belonging to the project (translations cascade). */
+export async function deleteKeysBulk(projectId: string, keyIds: string[]): Promise<number> {
+  if (keyIds.length === 0) return 0;
+
+  const deleted = await db
+    .delete(translationKeys)
+    .where(and(eq(translationKeys.projectId, projectId), inArray(translationKeys.id, keyIds)))
+    .returning({ id: translationKeys.id });
+
+  return deleted.length;
 }

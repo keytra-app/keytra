@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/toast";
 import { updateKeyAction } from "@/lib/editor/actions";
 import type { EditorKeyItem } from "@/lib/editor/queries";
 
-/** Translator context of a key. Admins edit it in place; translators only see it. */
+/** Translator context of a key, embedded below the source value inside the Source card. */
 export function InlineDescription({
   projectId,
   item,
@@ -58,7 +58,7 @@ export function InlineDescription({
         return;
       }
       onDescriptionSaved(item.id, res.description);
-      toast("Kontext gespeichert.");
+      toast("Beschreibung gespeichert.");
       cancelEditing();
     });
   }
@@ -69,9 +69,9 @@ export function InlineDescription({
 
   if (!isAdmin) {
     return (
-      <div className="rounded-md border border-zinc-800/80 bg-[#111113]/70 px-3.5 py-2.5">
-        <p className="text-[11px] font-medium text-zinc-500">Kontext</p>
-        <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-zinc-300">
+      <div className="border-t border-[#F0F0F4] bg-[#FAFAFC]/70 px-4 py-3">
+        <p className="text-[11px] font-medium text-[#8E8E98]">Beschreibung</p>
+        <p className="mt-1 text-xs leading-relaxed whitespace-pre-wrap text-[#52525B]">
           {item.description}
         </p>
       </div>
@@ -80,10 +80,10 @@ export function InlineDescription({
 
   if (editing) {
     return (
-      <div className="space-y-2 rounded-md border border-zinc-700 bg-[#111113] p-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-zinc-400">Kontext / Beschreibung</span>
-          <span className="text-[10px] text-zinc-600">Esc zum Abbrechen · ⌘↵ Speichern</span>
+      <div className="space-y-2.5 border-t border-[#ECECF0] bg-[#FAFAFC] px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-[#52525B]">Beschreibung / Kontext</span>
+          <span className="text-[10px] text-[#8E8E98]">Esc Abbrechen · ⌘↵ Speichern</span>
         </div>
         <Textarea
           ref={inputRef}
@@ -121,21 +121,21 @@ export function InlineDescription({
     <button
       type="button"
       onClick={startEditing}
-      className="group flex w-full items-start justify-between gap-3 rounded-md border border-zinc-800/80 bg-[#111113]/60 px-3.5 py-2.5 text-left transition-colors hover:border-zinc-700 hover:bg-[#111113] cursor-pointer"
+      className="group flex w-full cursor-pointer items-start justify-between gap-3 border-t border-[#F0F0F4] bg-[#FAFAFC]/60 px-4 py-3 text-left transition-colors hover:bg-[#F4F4F6]/80"
     >
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium text-zinc-500">Kontext</p>
+        <p className="text-[11px] font-medium text-[#8E8E98]">Beschreibung</p>
         {item.description ? (
-          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-zinc-300">
+          <p className="mt-0.5 text-xs leading-relaxed whitespace-pre-wrap text-[#52525B]">
             {item.description}
           </p>
         ) : (
-          <p className="mt-1 text-xs text-zinc-600 group-hover:text-zinc-500">
-            Kontext oder Hinweis für Übersetzer hinzufügen …
+          <p className="mt-0.5 text-xs text-[#9A9AA6] transition-colors group-hover:text-[#52525B]">
+            Entwickler-Beschreibung oder Kontext hinzufügen …
           </p>
         )}
       </div>
-      <EditIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-600 transition-colors group-hover:text-zinc-300" />
+      <EditIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-colors group-hover:text-[#141416]" />
     </button>
   );
 }

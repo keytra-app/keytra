@@ -1,5 +1,6 @@
-import { asc, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { db } from "@/db";
 import {
   apiKeys,
@@ -7,6 +8,7 @@ import {
   projectMembers,
   projects,
   translationKeys,
+  translations,
   users,
 } from "@/db/schema";
 import { getAppUrl } from "@/lib/app-url";
@@ -50,11 +52,20 @@ export type TranslatorOption = {
   email: string;
 };
 
+export type ProjectKeyStatus = "translated" | "outdated" | "missing";
+
+export type ProjectKeyRow = SourceKey & {
+  translatedCount: number;
+  outdatedCount: number;
+  missingCount: number;
+  totalLocales: number;
+  status: ProjectKeyStatus;
+};
+
 type ProjectAdminData = {
   translators: TranslatorOption[];
   memberIds: string[];
   apiKeys: ProjectApiKeyRow[];
-  keys: SourceKey[];
   appUrl: string;
 };
 
@@ -70,6 +81,7 @@ export type ProjectDetail = {
   totalKeys: number;
   locales: LocaleProgress[];
   namespaces: string[];
+  keys: ProjectKeyRow[];
   adminData: ProjectAdminData | null;
 };
 
@@ -96,58 +108,60 @@ async function listAccessibleProjects(user: CurrentUser) {
     .orderBy(projects.name);
 }
 
-export async function getAccessibleProjects(user: CurrentUser): Promise<DashboardProject[]> {
-  const accessibleProjects = await listAccessibleProjects(user);
-  if (accessibleProjects.length === 0) return [];
+export const getAccessibleProjects = cache(
+  async (user: CurrentUser): Promise<DashboardProject[]> => {
+    const accessibleProjects = await listAccessibleProjects(user);
+    if (accessibleProjects.length === 0) return [];
 
-  const projectIds = accessibleProjects.map((p) => p.id);
-  const [keyCounts, allLocales, countsByLocale] = await Promise.all([
-    db
-      .select({
-        projectId: translationKeys.projectId,
-        namespace: translationKeys.namespace,
-        total: count(),
-      })
-      .from(translationKeys)
-      .where(inArray(translationKeys.projectId, projectIds))
-      .groupBy(translationKeys.projectId, translationKeys.namespace)
-      .orderBy(translationKeys.namespace),
-    db
-      .select({
-        id: projectLocales.id,
-        projectId: projectLocales.projectId,
-        code: projectLocales.code,
-        name: projectLocales.name,
-      })
-      .from(projectLocales)
-      .where(inArray(projectLocales.projectId, projectIds))
-      .orderBy(projectLocales.code),
-    countTranslationsByLocale(projectIds),
-  ]);
+    const projectIds = accessibleProjects.map((p) => p.id);
+    const [keyCounts, allLocales, countsByLocale] = await Promise.all([
+      db
+        .select({
+          projectId: translationKeys.projectId,
+          namespace: translationKeys.namespace,
+          total: count(),
+        })
+        .from(translationKeys)
+        .where(inArray(translationKeys.projectId, projectIds))
+        .groupBy(translationKeys.projectId, translationKeys.namespace)
+        .orderBy(translationKeys.namespace),
+      db
+        .select({
+          id: projectLocales.id,
+          projectId: projectLocales.projectId,
+          code: projectLocales.code,
+          name: projectLocales.name,
+        })
+        .from(projectLocales)
+        .where(inArray(projectLocales.projectId, projectIds))
+        .orderBy(projectLocales.code),
+      countTranslationsByLocale(projectIds),
+    ]);
 
-  return accessibleProjects.map((project) => {
-    const namespaceCounts = keyCounts.filter((row) => row.projectId === project.id);
-    const totalKeys = namespaceCounts.reduce((sum, row) => sum + row.total, 0);
-    const locales = allLocales
-      .filter((l) => l.projectId === project.id && l.code !== project.sourceLocale)
-      .map((l) => toLocaleProgress(l, totalKeys, countsByLocale.get(l.id)));
+    return accessibleProjects.map((project) => {
+      const namespaceCounts = keyCounts.filter((row) => row.projectId === project.id);
+      const totalKeys = namespaceCounts.reduce((sum, row) => sum + row.total, 0);
+      const locales = allLocales
+        .filter((l) => l.projectId === project.id && l.code !== project.sourceLocale)
+        .map((l) => toLocaleProgress(l, totalKeys, countsByLocale.get(l.id)));
 
-    return {
-      id: project.id,
-      name: project.name,
-      slug: project.slug,
-      description: project.description,
-      sourceLocale: project.sourceLocale,
-      translatorAccess: project.translatorAccess,
-      totalKeys,
-      namespaces: namespaceCounts.map((row) => row.namespace),
-      locales,
-    };
-  });
-}
+      return {
+        id: project.id,
+        name: project.name,
+        slug: project.slug,
+        description: project.description,
+        sourceLocale: project.sourceLocale,
+        translatorAccess: project.translatorAccess,
+        totalKeys,
+        namespaces: namespaceCounts.map((row) => row.namespace),
+        locales,
+      };
+    });
+  },
+);
 
 async function getProjectAdminData(projectId: string): Promise<ProjectAdminData> {
-  const [translators, members, keys, sourceKeys] = await Promise.all([
+  const [translators, members, keys] = await Promise.all([
     db
       .select({ id: users.id, name: users.name, email: users.email })
       .from(users)
@@ -168,17 +182,6 @@ async function getProjectAdminData(projectId: string): Promise<ProjectAdminData>
       .from(apiKeys)
       .where(eq(apiKeys.projectId, projectId))
       .orderBy(desc(apiKeys.createdAt)),
-    db
-      .select({
-        id: translationKeys.id,
-        namespace: translationKeys.namespace,
-        key: translationKeys.key,
-        description: translationKeys.description,
-        sourceValue: translationKeys.sourceValue,
-      })
-      .from(translationKeys)
-      .where(eq(translationKeys.projectId, projectId))
-      .orderBy(translationKeys.namespace, translationKeys.key),
   ]);
 
   return {
@@ -189,9 +192,72 @@ async function getProjectAdminData(projectId: string): Promise<ProjectAdminData>
       lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
       createdAt: k.createdAt.toISOString(),
     })),
-    keys: sourceKeys,
     appUrl: getAppUrl(),
   };
+}
+
+async function getProjectKeysWithStats(
+  projectId: string,
+  targetLocaleIds: string[],
+): Promise<ProjectKeyRow[]> {
+  const [sourceKeys, statusRows] = await Promise.all([
+    db
+      .select({
+        id: translationKeys.id,
+        namespace: translationKeys.namespace,
+        key: translationKeys.key,
+        description: translationKeys.description,
+        sourceValue: translationKeys.sourceValue,
+      })
+      .from(translationKeys)
+      .where(eq(translationKeys.projectId, projectId))
+      .orderBy(asc(translationKeys.namespace), asc(translationKeys.key)),
+    targetLocaleIds.length > 0
+      ? db
+          .select({
+            keyId: translations.keyId,
+            status: translations.status,
+            n: count(),
+          })
+          .from(translations)
+          .innerJoin(translationKeys, eq(translationKeys.id, translations.keyId))
+          .where(
+            and(
+              eq(translationKeys.projectId, projectId),
+              inArray(translations.localeId, targetLocaleIds),
+            ),
+          )
+          .groupBy(translations.keyId, translations.status)
+      : Promise.resolve([]),
+  ]);
+
+  const statsByKey = new Map<string, { translated: number; outdated: number }>();
+  for (const row of statusRows) {
+    const entry = statsByKey.get(row.keyId) ?? { translated: 0, outdated: 0 };
+    entry[row.status] = row.n;
+    statsByKey.set(row.keyId, entry);
+  }
+
+  const totalLocales = targetLocaleIds.length;
+  return sourceKeys.map((key) => {
+    const counts = statsByKey.get(key.id) ?? { translated: 0, outdated: 0 };
+    const missingCount = Math.max(0, totalLocales - counts.translated - counts.outdated);
+    const status: ProjectKeyStatus =
+      counts.outdated > 0
+        ? "outdated"
+        : totalLocales > 0 && missingCount === 0
+          ? "translated"
+          : "missing";
+
+    return {
+      ...key,
+      translatedCount: counts.translated,
+      outdatedCount: counts.outdated,
+      missingCount,
+      totalLocales,
+      status,
+    };
+  });
 }
 
 export async function getProjectDetailBySlug(
@@ -214,6 +280,11 @@ export async function getProjectDetailBySlug(
     user.role === "admin" ? getProjectAdminData(project.id) : null,
   ]);
 
+  const keys = await getProjectKeysWithStats(
+    project.id,
+    progress.locales.map((locale) => locale.id),
+  );
+
   return {
     user,
     detail: {
@@ -228,6 +299,7 @@ export async function getProjectDetailBySlug(
       totalKeys: progress.totalKeys,
       locales: progress.locales,
       namespaces: namespaceRows.map((r) => r.namespace),
+      keys,
       adminData,
     },
   };

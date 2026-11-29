@@ -1,4 +1,6 @@
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FormError } from "@/components/ui/form-error";
 import { ModalActions } from "@/components/ui/modal";
 import type { ImportSummary } from "@/lib/projects/import-actions";
@@ -7,7 +9,7 @@ export type ImportMode = "source" | "target";
 
 const MAX_LISTED_KEYS = 500;
 
-type ChangeGroup = { label: string; count: number; keys: string[] };
+type ChangeGroup = { label: string; count: number; keys: string[]; tone: BadgeVariant };
 
 function changeGroups(preview: ImportSummary, mode: ImportMode, prune: boolean): ChangeGroup[] {
   const isSource = mode === "source";
@@ -15,6 +17,7 @@ function changeGroups(preview: ImportSummary, mode: ImportMode, prune: boolean):
     {
       label: isSource ? "neue Keys" : "neue Übersetzungen",
       count: preview.added,
+      tone: "translated",
       keys: preview.keys.added,
     },
     {
@@ -22,14 +25,16 @@ function changeGroups(preview: ImportSummary, mode: ImportMode, prune: boolean):
         ? "geänderte Keys (Übersetzungen werden als veraltet markiert)"
         : "geänderte Übersetzungen",
       count: preview.updated,
+      tone: "outdated",
       keys: preview.keys.updated,
     },
-    { label: "unverändert", count: preview.unchanged, keys: [] },
+    { label: "unverändert", count: preview.unchanged, keys: [], tone: "neutral" },
   ];
   if (!isSource) {
     groups.push({
       label: "übersprungen (unbekannter Key oder leerer Wert)",
       count: preview.skipped,
+      tone: "neutral",
       keys: preview.keys.skipped,
     });
   }
@@ -37,6 +42,7 @@ function changeGroups(preview: ImportSummary, mode: ImportMode, prune: boolean):
     groups.push({
       label: "Keys werden gelöscht",
       count: preview.pruned,
+      tone: "danger",
       keys: preview.keys.pruned,
     });
   }
@@ -71,17 +77,18 @@ export function ImportPreview({
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-zinc-500">
-        Vorschau für <span className="font-mono text-zinc-300">{localeCode}</span> · Namespace{" "}
-        <span className="font-mono break-all text-zinc-300">{namespace}</span>
+      <p className="text-xs text-[#71717A]">
+        Vorschau für <span className="font-mono font-medium text-[#141416]">{localeCode}</span> ·
+        Namespace{" "}
+        <span className="font-mono font-medium break-all text-[#141416]">{namespace}</span>
       </p>
 
-      <ul className="divide-y divide-zinc-800 rounded-md border border-zinc-800">
+      <ul className="divide-y divide-[#ECECF0] rounded-xl border border-[#E8E8EC] bg-[#FAFAFC]">
         {changeGroups(preview, mode, prune).map((group) => (
-          <li key={group.label} className="px-3 py-2 text-xs text-zinc-300">
+          <li key={group.label} className="px-3.5 py-2.5 text-xs text-[#52525B]">
             {group.keys.length > 0 ? (
               <details>
-                <summary className="cursor-pointer">
+                <summary className="cursor-pointer select-none">
                   <GroupLabel group={group} />
                 </summary>
                 <KeyList keys={group.keys} />
@@ -96,24 +103,24 @@ export function ImportPreview({
       </ul>
 
       {mode === "source" && (
-        <label className="flex items-start gap-2 text-xs text-zinc-300">
-          <input
-            type="checkbox"
+        <div className="space-y-1">
+          <Checkbox
             checked={prune}
             onChange={(e) => onPruneChange(e.target.checked)}
             disabled={pending || preview.pruned === 0}
-            className="mt-0.5 accent-zinc-100"
-          />
-          <span>
-            Verwaiste Keys in diesem Namespace entfernen (Prune):{" "}
-            <span className="font-mono">{preview.pruned}</span>
-            {prune && (
-              <span className="block text-red-400">
-                {preview.pruned} Keys samt Übersetzungen werden unwiderruflich gelöscht.
+            label={
+              <span>
+                Verwaiste Keys in diesem Namespace entfernen (Prune):{" "}
+                <span className="font-mono font-medium text-[#141416]">{preview.pruned}</span>
               </span>
-            )}
-          </span>
-        </label>
+            }
+          />
+          {prune && (
+            <p className="pl-6 text-[11px] font-medium text-[#B91C1C]">
+              {preview.pruned} Keys samt Übersetzungen werden unwiderruflich gelöscht.
+            </p>
+          )}
+        </div>
       )}
 
       <FormError>{error}</FormError>
@@ -137,7 +144,10 @@ export function ImportPreview({
 function GroupLabel({ group }: { group: ChangeGroup }) {
   return (
     <>
-      <span className="font-mono text-zinc-100">{group.count}</span> {group.label}
+      <Badge variant={group.tone} mono className="mr-1 min-w-8 justify-center tabular-nums">
+        {group.count}
+      </Badge>{" "}
+      {group.label}
     </>
   );
 }
@@ -145,12 +155,12 @@ function GroupLabel({ group }: { group: ChangeGroup }) {
 // shortcut: renders at most 500 names; virtualize if users need to scan more.
 function KeyList({ keys }: { keys: string[] }) {
   return (
-    <ul className="mt-2 max-h-40 overflow-y-auto rounded border border-zinc-800 bg-[#09090b] px-2 py-1.5 font-mono text-[11px] break-all text-zinc-400">
+    <ul className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-[#E8E8EC] bg-white px-2.5 py-2 font-mono text-[11px] break-all text-[#52525B]">
       {keys.slice(0, MAX_LISTED_KEYS).map((key) => (
         <li key={key}>{key}</li>
       ))}
       {keys.length > MAX_LISTED_KEYS && (
-        <li className="text-zinc-600">… {keys.length - MAX_LISTED_KEYS} weitere</li>
+        <li className="text-[#8E8E98]">… {keys.length - MAX_LISTED_KEYS} weitere</li>
       )}
     </ul>
   );

@@ -13,8 +13,9 @@ Stack: Next.js (App Router, strict TS, Tailwind, `output: "standalone"`), Drizzl
 
 ## UI
 
-- Dark mode first, ultra-minimal: dark neutral/zinc tones, fine 1px borders, hardly any shadows or color.
-- Monospace for translation keys, locale codes, API keys and other codes.
+- Light-mode first, crisp tactile minimalism: cool-gray app shell (`#F4F4F6`) framing pure white inset content panels (`#FFFFFF`, `1px solid #E8E8EC`, `rounded-2xl`, subtle shadow).
+- Monochrome high-contrast accents (`#141416` primary buttons, active checkboxes, floating bulk bars) paired with borderless pastel status pills (translated `#E6F6EC`/`#1B7A43`, untranslated `#E7F1FE`/`#1D63D6`, outdated `#FEF5DC`/`#9A6300`, neutral `#F0F0F4`/`#52525B`).
+- Clean geometric sans (`Geist`, `tabular-nums` for KPIs and counts); monospace (`Geist Mono`) for translation keys, slugs, locale codes, API keys, and other codes.
 - UI strings are currently German.
 
 ## Architecture

@@ -7,10 +7,10 @@ import { KeyListRow } from "./key-list-row";
 import { ALL_NAMESPACES, type Drafts, type KeyFilter } from "./key-status";
 
 const FILTER_TABS: readonly { id: KeyFilter; label: string }[] = [
-  { id: "all", label: "Alle" },
-  { id: "untranslated", label: "Unübersetzt" },
-  { id: "outdated", label: "Veraltet" },
-  { id: "translated", label: "Übersetzt" },
+  { id: "all", label: "All" },
+  { id: "untranslated", label: "Missing" },
+  { id: "outdated", label: "Outdated" },
+  { id: "translated", label: "Done" },
 ];
 
 export function KeyListSidebar({
@@ -53,15 +53,20 @@ export function KeyListSidebar({
   const showNamespaceBadge = namespaces.length > 1 && selectedNamespace === ALL_NAMESPACES;
 
   return (
-    <aside className="flex h-full min-h-0 flex-col bg-[#09090b]">
-      <div className="shrink-0 space-y-2.5 border-b border-zinc-800 p-3">
+    <aside className="flex h-full min-h-0 flex-col bg-white">
+      {/* Compact filter tabs at the top with active black underline */}
+      <div className="shrink-0 border-b border-[#ECECF0] px-3.5">
+        <FilterTabs filter={filter} counts={counts} onChange={onFilterChange} />
+      </div>
+
+      {/* Search + optional namespace filter */}
+      <div className="shrink-0 space-y-2 border-b border-[#ECECF0] bg-white px-3.5 py-2.5">
         <SearchField
           inputRef={searchInputRef}
           value={searchQuery}
           onChange={onSearchChange}
           onSubmit={items.length > 0 ? onSearchJumpToEditor : undefined}
         />
-        <FilterTabs filter={filter} counts={counts} onChange={onFilterChange} />
         <NamespacePicker
           namespaces={namespaces}
           selected={selectedNamespace}
@@ -69,11 +74,12 @@ export function KeyListSidebar({
         />
       </div>
 
-      <div className="min-h-0 flex-1 divide-y divide-zinc-800/60 overflow-y-auto">
+      {/* Airy key list */}
+      <div className="min-h-0 flex-1 divide-y divide-[#F0F0F4] overflow-y-auto">
         {items.length === 0 ? (
           <div className="px-4 py-12 text-center">
-            <p className="text-xs font-medium text-zinc-400">Keine passenden Keys</p>
-            <p className="mt-1 text-[11px] text-zinc-600">
+            <p className="text-xs font-medium text-[#52525B]">Keine passenden Keys</p>
+            <p className="mt-1 text-[11px] text-[#8E8E98]">
               {searchQuery
                 ? "Passe Suchbegriff oder Filter an."
                 : "In diesem Filter gibt es aktuell keine Keys."}
@@ -100,6 +106,51 @@ export function KeyListSidebar({
   );
 }
 
+function FilterTabs({
+  filter,
+  counts,
+  onChange,
+}: {
+  filter: KeyFilter;
+  counts: Record<KeyFilter, number>;
+  onChange: (next: KeyFilter) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Statusfilter"
+      className="flex items-center justify-between gap-1 overflow-x-auto"
+    >
+      {FILTER_TABS.map((tab) => {
+        const active = filter === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(tab.id)}
+            className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 py-2.5 text-xs font-medium transition-colors ${
+              active
+                ? "text-[#141416] after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[2px] after:bg-[#141416]"
+                : "text-[#71717A] hover:text-[#141416]"
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span
+              className={`rounded px-1 py-0.5 font-mono text-[10px] leading-none tabular-nums ${
+                active ? "bg-[#EFEFF3] text-[#141416]" : "text-[#9A9AA6]"
+              }`}
+            >
+              {counts[tab.id]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function SearchField({
   inputRef,
   value,
@@ -114,7 +165,7 @@ function SearchField({
 }) {
   return (
     <div className="relative">
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E98]" />
       <input
         ref={inputRef}
         type="text"
@@ -131,65 +182,22 @@ function SearchField({
         }}
         placeholder="Key, Quelle oder Übersetzung suchen …"
         aria-label="Keys durchsuchen"
-        className="h-8 w-full rounded-md border border-zinc-800 bg-[#111113] pr-14 pl-8 text-xs text-zinc-100 transition-colors outline-none placeholder:text-zinc-600 focus:border-zinc-500"
+        className="h-8.5 w-full rounded-lg border border-[#E4E4EA] bg-[#FAFAFC] pr-11 pl-8 text-xs text-[#141416] outline-none transition-[border-color,background-color,box-shadow] placeholder:text-[#8E8E98] focus:border-[#141416] focus:bg-white focus:ring-2 focus:ring-[#141416]/8"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label="Suche leeren"
-          className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
+          className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-[#8E8E98] transition-colors hover:bg-[#EAEAEF] hover:text-[#141416]"
         >
           <XIcon className="h-3.5 w-3.5" />
         </button>
       ) : (
-        <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-zinc-800 bg-[#09090b] px-1.5 py-0.5 font-mono text-[10px] leading-none text-zinc-500">
+        <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-[#E4E4EA] bg-white px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-[#8E8E98]">
           ⌘K
         </kbd>
       )}
-    </div>
-  );
-}
-
-function FilterTabs({
-  filter,
-  counts,
-  onChange,
-}: {
-  filter: KeyFilter;
-  counts: Record<KeyFilter, number>;
-  onChange: (next: KeyFilter) => void;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Statusfilter"
-      className="grid grid-cols-4 gap-1 rounded-md border border-zinc-800/80 bg-[#111113] p-0.5"
-    >
-      {FILTER_TABS.map((tab) => {
-        const active = filter === tab.id;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(tab.id)}
-            className={`flex cursor-pointer items-center justify-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium transition-colors ${
-              active ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
-            }`}
-          >
-            <span className="truncate">{tab.label}</span>
-            <span
-              className={`font-mono text-[10px] tabular-nums ${
-                active ? "text-zinc-300" : "text-zinc-600"
-              }`}
-            >
-              {counts[tab.id]}
-            </span>
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -203,16 +211,7 @@ function NamespacePicker({
   selected: string;
   onChange: (ns: string) => void;
 }) {
-  if (namespaces.length === 0) return null;
-
-  if (namespaces.length === 1) {
-    return (
-      <div className="flex items-center justify-between px-0.5 text-[11px] text-zinc-600">
-        <span>Namespace</span>
-        <span className="font-mono text-zinc-500">{namespaces[0]}</span>
-      </div>
-    );
-  }
+  if (namespaces.length <= 1) return null;
 
   return (
     <div className="relative">
@@ -220,7 +219,7 @@ function NamespacePicker({
         aria-label="Namespace filtern"
         value={selected}
         onChange={(e) => onChange(e.target.value)}
-        className="h-7 w-full cursor-pointer appearance-none rounded-md border border-zinc-800 bg-[#111113] pr-7 pl-2.5 font-mono text-[11px] text-zinc-300 transition-colors outline-none hover:border-zinc-700 focus:border-zinc-500"
+        className="h-8 w-full cursor-pointer appearance-none rounded-lg border border-[#E4E4EA] bg-white pr-7 pl-2.5 font-mono text-[11px] text-[#52525B] outline-none transition-[border-color,box-shadow] hover:border-[#D4D4DC] focus:border-[#141416] focus:ring-2 focus:ring-[#141416]/8"
       >
         <option value={ALL_NAMESPACES}>Alle Namespaces ({namespaces.length})</option>
         {namespaces.map((ns) => (
@@ -229,7 +228,7 @@ function NamespacePicker({
           </option>
         ))}
       </select>
-      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-zinc-500" />
+      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E98]" />
     </div>
   );
 }

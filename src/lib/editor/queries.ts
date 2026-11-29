@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { projectLocales, projects, translationKeys, translations, users } from "@/db/schema";
 import { type CurrentUser, requireAuth, requireProjectAccess } from "@/lib/auth/session";
+import { formatPercentage } from "@/lib/i18n/locales";
 
 export type EditorTranslationStatus = "untranslated" | "outdated" | "translated";
 
@@ -36,6 +37,8 @@ export type EditorLocaleOption = {
   id: string;
   code: string;
   name: string;
+  translatedCount: number;
+  percentage: number;
 };
 
 export type EditorPageData = {
@@ -164,11 +167,34 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
 
   const [keyRows, translationRows] = await loadKeysAndTranslations(project.id);
 
+  const translatedByLocale = new Map<string, number>();
+  for (const row of translationRows) {
+    if (row.status === "translated") {
+      translatedByLocale.set(row.localeId, (translatedByLocale.get(row.localeId) ?? 0) + 1);
+    }
+  }
+
+  const totalKeys = keyRows.length;
+  const localeOptions: EditorLocaleOption[] = targetLocales.map((loc) => {
+    const translatedCount = translatedByLocale.get(loc.id) ?? 0;
+    return {
+      ...loc,
+      translatedCount,
+      percentage: formatPercentage(translatedCount, totalKeys),
+    };
+  });
+  const activeTranslatedCount = translatedByLocale.get(activeLocale.id) ?? 0;
+  const activeLocaleOption: EditorLocaleOption = {
+    ...activeLocale,
+    translatedCount: activeTranslatedCount,
+    percentage: formatPercentage(activeTranslatedCount, totalKeys),
+  };
+
   return {
     user,
     project,
-    locale: activeLocale,
-    locales: targetLocales,
-    keys: buildEditorKeys(keyRows, translationRows, activeLocale.id, targetLocales),
+    locale: activeLocaleOption,
+    locales: localeOptions,
+    keys: buildEditorKeys(keyRows, translationRows, activeLocale.id, localeOptions),
   };
 }

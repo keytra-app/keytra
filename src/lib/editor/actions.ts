@@ -3,12 +3,21 @@
 import type { ActionResult } from "@/lib/action-result";
 import { requireAdmin, requireProjectAccess, UUID_RE } from "@/lib/auth/session";
 import { findProjectById, revalidateProject } from "@/lib/projects/lookup";
-import { deleteKey, insertKey, saveTranslation, updateKey } from "./keys";
+import {
+  deleteKey,
+  deleteKeysBulk,
+  insertKey,
+  markKeysOutdated,
+  saveTranslation,
+  updateKey,
+} from "./keys";
 import type { SourceKey } from "./queries";
 
 const MAX_KEY_LENGTH = 512;
 const MAX_NAMESPACE_LENGTH = 100;
 const MAX_DESCRIPTION_LENGTH = 1000;
+// Stays well below Postgres' 65535 bind-parameter limit for the `inArray` queries.
+const MAX_BULK_KEYS = 10_000;
 
 const INVALID_ID = { ok: false, error: "Ungültige ID." } as const;
 const INVALID_SOURCE = { ok: false, error: "Ungültiger Quelltext." } as const;
@@ -142,4 +151,57 @@ export async function deleteKeyAction(input: {
 
   revalidateProject(project.slug);
   return { ok: true };
+}
+
+function sanitizeKeyIds(rawIds: unknown): string[] | null {
+  if (!Array.isArray(rawIds) || rawIds.length > MAX_BULK_KEYS) return null;
+  const unique = new Set<string>();
+  for (const id of rawIds) {
+    if (typeof id !== "string" || !UUID_RE.test(id)) return null;
+    unique.add(id);
+  }
+  return [...unique];
+}
+
+export async function bulkMarkKeysOutdatedAction(input: {
+  projectId: string;
+  keyIds: string[];
+}): Promise<ActionResult<{ matchedKeys: number; updatedTranslations: number }>> {
+  await requireAdmin();
+
+  if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Ungültige Projekt-ID." };
+  const keyIds = sanitizeKeyIds(input.keyIds);
+  if (!keyIds || keyIds.length === 0) {
+    return { ok: false, error: "Bitte mindestens einen gültigen Key auswählen." };
+  }
+
+  const project = await findProjectById(input.projectId);
+  if (!project) return PROJECT_NOT_FOUND;
+
+  const result = await markKeysOutdated(project.id, keyIds);
+
+  revalidateProject(project.slug);
+  return { ok: true, ...result };
+}
+
+export async function bulkDeleteKeysAction(input: {
+  projectId: string;
+  keyIds: string[];
+}): Promise<ActionResult<{ deletedCount: number }>> {
+  await requireAdmin();
+
+  if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Ungültige Projekt-ID." };
+  const keyIds = sanitizeKeyIds(input.keyIds);
+  if (!keyIds || keyIds.length === 0) {
+    return { ok: false, error: "Bitte mindestens einen gültigen Key auswählen." };
+  }
+
+  const project = await findProjectById(input.projectId);
+  if (!project) return PROJECT_NOT_FOUND;
+
+  const deletedCount = await deleteKeysBulk(project.id, keyIds);
+  if (deletedCount === 0) return KEY_NOT_FOUND;
+
+  revalidateProject(project.slug);
+  return { ok: true, deletedCount };
 }

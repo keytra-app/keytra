@@ -51,7 +51,7 @@ export function CopyButton({
       className={className}
     >
       {copied ? (
-        <CheckIcon className="h-3.5 w-3.5 text-emerald-400" />
+        <CheckIcon className="h-3.5 w-3.5 text-[#1B7A43]" />
       ) : (
         <CopyIcon className="h-3.5 w-3.5" />
       )}

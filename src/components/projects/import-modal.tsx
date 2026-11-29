@@ -29,29 +29,41 @@ type Props = {
   namespaces: string[];
 };
 
-export function ImportModalButton(props: Props) {
-  const [open, setOpen] = useState(false);
+export function ImportModal({
+  open,
+  onClose,
+  ...props
+}: Props & {
+  open: boolean;
+  onClose: () => void;
+}) {
   const [pending, startTransition] = useTransition();
-  // A running import must not be hidden by Escape or a backdrop click.
   const close = () => {
-    if (!pending) setOpen(false);
+    if (!pending) onClose();
   };
 
   return (
+    <Modal open={open} onClose={close} title="JSON importieren" maxWidth="max-w-lg">
+      <ImportForm
+        {...props}
+        pending={pending}
+        startTransition={startTransition}
+        onCancel={close}
+        onDone={onClose}
+      />
+    </Modal>
+  );
+}
+
+export function ImportModalButton(props: Props) {
+  const [open, setOpen] = useState(false);
+  return (
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        <UploadIcon className="h-3.5 w-3.5" />
-        <span>Import JSON</span>
+        <UploadIcon className="h-3.5 w-3.5 text-[#52525B]" />
+        <span>Import</span>
       </Button>
-      <Modal open={open} onClose={close} title="JSON importieren" maxWidth="max-w-lg">
-        <ImportForm
-          {...props}
-          pending={pending}
-          startTransition={startTransition}
-          onCancel={close}
-          onDone={() => setOpen(false)}
-        />
-      </Modal>
+      <ImportModal open={open} onClose={() => setOpen(false)} {...props} />
     </>
   );
 }
@@ -285,10 +297,11 @@ function JsonField({
         JSON
       </FieldLabel>
       <label
-        className={`flex cursor-pointer justify-center rounded-md border border-dashed px-3 py-4 text-xs text-zinc-400 transition-colors focus-within:border-zinc-400 hover:border-zinc-600 ${
-          dragging ? "border-zinc-400 bg-zinc-900" : "border-zinc-800"
+        className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed px-3 py-6 text-xs text-[#52525B] transition-colors focus-within:border-[#141416] hover:border-[#9E9EA9] hover:text-[#141416] ${
+          dragging ? "border-[#141416] bg-[#F4F4F6]" : "border-[#D4D4DC] bg-[#FAFAFC]"
         }`}
       >
+        <UploadIcon className="h-5 w-5 text-[#8E8E98]" />
         <span>.json-Datei hierher ziehen oder auswählen</span>
         <input
           type="file"

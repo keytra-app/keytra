@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
+import { AuthCard } from "@/components/ui/auth-card";
+import { buttonClasses } from "@/components/ui/button";
 import { findOpenInviteRole } from "@/lib/auth/accounts";
 import { acceptInviteAction } from "@/lib/auth/actions";
 
@@ -8,21 +11,21 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
 
   if (!role) {
     return (
-      <main className="flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-sm space-y-1 rounded-md border border-zinc-800 p-6">
-          <h1 className="text-base font-medium text-zinc-100">Einladung ungültig</h1>
-          <p className="text-sm text-zinc-500">
-            Der Link ist abgelaufen, wurde widerrufen oder bereits genutzt.
-          </p>
-        </div>
-      </main>
+      <AuthCard
+        title="Einladung ungültig"
+        description="Der Link ist abgelaufen, wurde widerrufen oder bereits genutzt."
+      >
+        <Link href="/login" className={buttonClasses({ size: "md", className: "w-full" })}>
+          Zur Anmeldung
+        </Link>
+      </AuthCard>
     );
   }
 
   return (
     <AuthForm
       title="Einladung annehmen"
-      description={`Du wirst als ${role} angelegt.`}
+      description={`Du wirst als ${role === "admin" ? "Admin" : "Translator"} angelegt.`}
       action={acceptInviteAction.bind(null, token)}
       fields={["name", "email", "new-password"]}
       submitLabel="Account erstellen"

@@ -41,16 +41,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             role={item.kind === "error" ? "alert" : "status"}
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-md border border-zinc-800 bg-[#111113] px-3 py-2.5 text-xs text-zinc-200"
+            className="pointer-events-auto flex items-center justify-between gap-3 rounded-xl border border-[#E8E8EC] bg-white px-3.5 py-2.5 text-xs font-medium text-[#141416] shadow-[var(--shadow-floating)]"
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                className={`h-2 w-2 shrink-0 rounded-full ${
                   item.kind === "error"
-                    ? "bg-red-400"
+                    ? "bg-[#DC2626]"
                     : item.kind === "info"
-                      ? "bg-zinc-400"
-                      : "bg-emerald-400"
+                      ? "bg-[#1D63D6]"
+                      : "bg-[#1B7A43]"
                 }`}
               />
               <span className="truncate">{item.message}</span>
@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => dismiss(item.id)}
               aria-label="Hinweis schließen"
-              className="shrink-0 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              className="shrink-0 rounded p-0.5 text-[#8E8E98] transition-colors hover:bg-[#F4F4F6] hover:text-[#141416] cursor-pointer"
             >
               <XIcon className="h-3.5 w-3.5" />
             </button>

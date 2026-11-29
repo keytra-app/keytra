@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { DownloadIcon } from "@/components/ui/icons";
 import { FieldLabel, Select } from "@/components/ui/input";
@@ -14,22 +14,35 @@ type Props = {
   namespaces: string[];
 };
 
+export function ExportModal({
+  open,
+  onClose,
+  ...props
+}: Props & {
+  open: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Export"
+      description="Übersetzungen als JSON oder ZIP herunterladen."
+    >
+      <ExportForm {...props} />
+    </Modal>
+  );
+}
+
 export function ExportModalButton(props: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        <DownloadIcon className="h-3.5 w-3.5" />
+        <DownloadIcon className="h-3.5 w-3.5 text-[#52525B]" />
         <span>Export</span>
       </Button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Export"
-        description="Übersetzungen als JSON oder ZIP herunterladen."
-      >
-        <ExportForm {...props} />
-      </Modal>
+      <ExportModal open={open} onClose={() => setOpen(false)} {...props} />
     </>
   );
 }
@@ -52,24 +65,24 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <FieldLabel htmlFor="export-format">Format</FieldLabel>
-          <Select id="export-format" value={format} onChange={(e) => setFormat(e.target.value)}>
-            <option value="nested">Verschachtelt</option>
-            <option value="flat">Flach</option>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <FieldLabel htmlFor="export-fallback">Fallback</FieldLabel>
-          <Select
-            id="export-fallback"
-            value={fallback}
-            onChange={(e) => setFallback(e.target.value)}
-          >
-            <option value="source">Quellsprache</option>
-            <option value="empty">Leer</option>
-          </Select>
-        </div>
+        <Segmented
+          legend="Format"
+          value={format}
+          onChange={setFormat}
+          options={[
+            { value: "nested", label: "Nested" },
+            { value: "flat", label: "Flat" },
+          ]}
+        />
+        <Segmented
+          legend="Fallback"
+          value={fallback}
+          onChange={setFallback}
+          options={[
+            { value: "source", label: "Source" },
+            { value: "empty", label: "Empty" },
+          ]}
+        />
       </div>
 
       <div className="space-y-1.5">
@@ -90,11 +103,16 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
         </Select>
       </div>
 
-      <ul className="max-h-56 divide-y divide-zinc-800 overflow-y-auto rounded-md border border-zinc-800">
+      <ul className="max-h-56 divide-y divide-[#ECECF0] overflow-y-auto rounded-xl border border-[#E8E8EC] bg-[#FAFAFC]">
         {languages.map((l) => (
-          <li key={l.code} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
-            <span className="min-w-0 truncate text-zinc-400">
-              <span className="mr-2 font-mono text-zinc-200">{l.code}</span>
+          <li
+            key={l.code}
+            className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+          >
+            <span className="min-w-0 truncate text-[#52525B]">
+              <span className="mr-2 rounded bg-[#ECECF0] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#141416]">
+                {l.code}
+              </span>
               {l.name}
             </span>
             <a
@@ -110,12 +128,51 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
         ))}
       </ul>
 
-      <div className="flex justify-end border-t border-zinc-800/80 pt-4">
+      <div className="flex justify-end border-t border-[#ECECF0] pt-4">
         <a href={href({ all: "true" })} download className={buttonClasses({ variant: "primary" })}>
           <DownloadIcon className="h-3.5 w-3.5" />
           <span>Alle als .zip laden</span>
         </a>
       </div>
     </div>
+  );
+}
+
+/** Radio group styled as a segmented control; native radios keep arrow-key support. */
+function Segmented({
+  legend,
+  value,
+  onChange,
+  options,
+}: {
+  legend: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  const name = useId();
+
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="mb-1.5 text-xs font-medium text-[#52525B]">{legend}</legend>
+      <div className="flex gap-0.5 rounded-lg bg-[#F0F0F4] p-0.5">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="flex-1 cursor-pointer rounded-md py-1.5 text-center text-xs font-medium text-[#71717A] transition-colors hover:text-[#141416] has-checked:bg-white has-checked:text-[#141416] has-checked:shadow-[0_1px_2px_rgba(20,20,22,0.1)] has-focus-visible:ring-2 has-focus-visible:ring-[#141416]/20"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+              className="sr-only"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

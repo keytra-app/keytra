@@ -141,84 +141,86 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#09090b]">
-      <EditorHeader
-        projectName={data.project.name}
-        projectSlug={data.project.slug}
-        sourceLocale={data.project.sourceLocale}
-        activeLocale={data.locale}
-        locales={data.locales}
-        translatedCount={globalStats.translated}
-        outdatedCount={globalStats.outdated}
-        totalCount={globalStats.all}
-        pendingSaves={editorKeys.pendingSaves}
-        isAdmin={isAdmin}
-        onOpenCreateKey={() => setCreateOpen(true)}
-      />
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F4F4F6] text-[#141416] lg:p-2.5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white lg:rounded-2xl lg:border lg:border-[#E8E8EC] lg:shadow-[var(--shadow-panel)]">
+        <EditorHeader
+          projectName={data.project.name}
+          projectSlug={data.project.slug}
+          sourceLocale={data.project.sourceLocale}
+          activeLocale={data.locale}
+          locales={data.locales}
+          translatedCount={globalStats.translated}
+          outdatedCount={globalStats.outdated}
+          totalCount={globalStats.all}
+          pendingSaves={editorKeys.pendingSaves}
+          isAdmin={isAdmin}
+          onOpenCreateKey={() => setCreateOpen(true)}
+        />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div
-          className={`${
-            mobileView === "editor" ? "hidden md:flex" : "flex"
-          } w-full shrink-0 flex-col border-zinc-800 md:w-[38%] md:max-w-[480px] md:min-w-[300px] md:border-r`}
-        >
-          <KeyListSidebar
-            searchInputRef={searchInputRef}
-            searchQuery={filters.searchQuery}
-            onSearchChange={filters.setSearchQuery}
-            onSearchJumpToEditor={() => {
-              if (!selectedId) return;
-              setMobileView("editor");
-              focusTextarea();
-            }}
-            filter={filter}
-            onFilterChange={filters.setFilter}
-            counts={filters.counts}
-            namespaces={filters.namespaces}
-            selectedNamespace={activeNamespace}
-            onNamespaceChange={filters.setSelectedNamespace}
-            items={filteredKeys}
-            selectedKeyId={selectedId}
-            drafts={drafts}
-            onSelectKey={selectKey}
-          />
-        </div>
-
-        <main
-          className={`${
-            mobileView === "list" ? "hidden md:flex" : "flex"
-          } min-w-0 flex-1 flex-col overflow-hidden`}
-        >
-          {selectedKey ? (
-            <TranslationPane
-              projectId={data.project.id}
-              sourceLocale={data.project.sourceLocale}
-              activeLocale={data.locale}
-              item={selectedKey}
-              value={currentValue(selectedKey, drafts)}
-              isDirty={hasUnsavedDraft(selectedKey, drafts)}
-              isAdmin={isAdmin}
-              textareaRef={textareaRef}
-              onChangeValue={(next) => editorKeys.setDraft(selectedKey.id, next)}
-              onDiscardDraft={() => editorKeys.discardDraft(selectedKey.id)}
-              onSave={saveCurrent}
-              onDescriptionSaved={editorKeys.setDescription}
-              onOpenEditKey={setEditingKey}
-              onOpenDeleteKey={setDeletingKey}
-              onBackToListMobile={() => setMobileView("list")}
-              onInlineEditingChange={setInlineDescEditing}
-            />
-          ) : (
-            <EditorEmptyState
-              hasKeys={keys.length > 0}
-              isAdmin={isAdmin}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <div
+            className={`${
+              mobileView === "editor" ? "hidden md:flex" : "flex"
+            } w-full shrink-0 flex-col bg-white md:w-[36%] md:max-w-[460px] md:min-w-[300px] md:border-r md:border-[#ECECF0]`}
+          >
+            <KeyListSidebar
+              searchInputRef={searchInputRef}
+              searchQuery={filters.searchQuery}
+              onSearchChange={filters.setSearchQuery}
+              onSearchJumpToEditor={() => {
+                if (!selectedId) return;
+                setMobileView("editor");
+                focusTextarea();
+              }}
               filter={filter}
-              isFiltered={filters.isFiltered}
-              onCreateKey={() => setCreateOpen(true)}
-              onResetFilters={filters.resetFilters}
+              onFilterChange={filters.setFilter}
+              counts={filters.counts}
+              namespaces={filters.namespaces}
+              selectedNamespace={activeNamespace}
+              onNamespaceChange={filters.setSelectedNamespace}
+              items={filteredKeys}
+              selectedKeyId={selectedId}
+              drafts={drafts}
+              onSelectKey={selectKey}
             />
-          )}
-        </main>
+          </div>
+
+          <main
+            className={`${
+              mobileView === "list" ? "hidden md:flex" : "flex"
+            } min-w-0 flex-1 flex-col overflow-hidden bg-[#FAFAFC]`}
+          >
+            {selectedKey ? (
+              <TranslationPane
+                projectId={data.project.id}
+                sourceLocale={data.project.sourceLocale}
+                activeLocale={data.locale}
+                item={selectedKey}
+                value={currentValue(selectedKey, drafts)}
+                isDirty={hasUnsavedDraft(selectedKey, drafts)}
+                isAdmin={isAdmin}
+                textareaRef={textareaRef}
+                onChangeValue={(next) => editorKeys.setDraft(selectedKey.id, next)}
+                onDiscardDraft={() => editorKeys.discardDraft(selectedKey.id)}
+                onSave={saveCurrent}
+                onDescriptionSaved={editorKeys.setDescription}
+                onOpenEditKey={setEditingKey}
+                onOpenDeleteKey={setDeletingKey}
+                onBackToListMobile={() => setMobileView("list")}
+                onInlineEditingChange={setInlineDescEditing}
+              />
+            ) : (
+              <EditorEmptyState
+                hasKeys={keys.length > 0}
+                isAdmin={isAdmin}
+                filter={filter}
+                isFiltered={filters.isFiltered}
+                onCreateKey={() => setCreateOpen(true)}
+                onResetFilters={filters.resetFilters}
+              />
+            )}
+          </main>
+        </div>
       </div>
 
       {isAdmin && createOpen && (

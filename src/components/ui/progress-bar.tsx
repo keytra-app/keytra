@@ -17,13 +17,13 @@ export function ProgressBar({
     <div className={`overflow-hidden rounded-full ${className}`}>
       {translatedPct > 0 && (
         <div
-          className="h-full bg-emerald-500/85 transition-[width] duration-200"
+          className="h-full bg-[#1B7A43] transition-[width] duration-200"
           style={{ width: `${translatedPct}%` }}
         />
       )}
       {outdatedPct > 0 && (
         <div
-          className="h-full bg-amber-500/80 transition-[width] duration-200"
+          className="h-full bg-[#D99B26] transition-[width] duration-200"
           style={{ width: `${outdatedPct}%` }}
         />
       )}

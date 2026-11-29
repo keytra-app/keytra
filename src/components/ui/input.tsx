@@ -1,7 +1,7 @@
 import type { ComponentPropsWithRef } from "react";
 
 const FIELD_BASE =
-  "w-full rounded-md border border-zinc-800 bg-[#09090b] text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-lg border border-[#E4E4EA] bg-white text-sm text-[#141416] placeholder:text-[#8E8E98] outline-none transition-[border-color,box-shadow] focus:border-[#141416] focus:ring-2 focus:ring-[#141416]/8 disabled:cursor-not-allowed disabled:bg-[#F9F9FB] disabled:opacity-60";
 
 export function Input({
   className = "",
@@ -44,10 +44,10 @@ export function FieldLabel({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <label htmlFor={htmlFor} className="text-xs font-medium text-zinc-400">
+      <label htmlFor={htmlFor} className="text-xs font-medium text-[#52525B]">
         {children}
       </label>
-      {hint && <span className="text-[11px] text-zinc-500">{hint}</span>}
+      {hint && <span className="text-[11px] text-[#8E8E98]">{hint}</span>}
     </div>
   );
 }

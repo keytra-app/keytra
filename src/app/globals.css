@@ -1,23 +1,67 @@
 @import "tailwindcss";
 
-/* Dark-mode-first: single ultra-minimalist dark theme. */
+/* Light-mode-first tactile minimalism: cool-gray shell framing pure white surfaces. */
 :root {
-  --background: #09090b;
-  --surface: #111113;
-  --surface-hover: #161619;
-  --border: #27272a;
-  --foreground: #f4f4f5;
-  --muted: #a1a1aa;
-  color-scheme: dark;
+  --shell: #f4f4f6;
+  --background: #f4f4f6;
+  --surface: #ffffff;
+  --surface-subtle: #f9f9fb;
+  --surface-hover: #f9f9fb;
+  --surface-active: #eaeaef;
+  --border: #e8e8ec;
+  --divider: #ececf0;
+
+  --accent: #141416;
+  --accent-hover: #27272a;
+  --accent-foreground: #ffffff;
+
+  --foreground: #141416;
+  --secondary: #52525b;
+  --muted: #8e8e98;
+
+  /* Pastel status pills (soft surface, high-contrast ink, no hard border) */
+  --status-translated-bg: #e6f6ec;
+  --status-translated-fg: #1b7a43;
+  --status-untranslated-bg: #e7f1fe;
+  --status-untranslated-fg: #1d63d6;
+  --status-outdated-bg: #fef5dc;
+  --status-outdated-fg: #9a6300;
+  --status-neutral-bg: #f0f0f4;
+  --status-neutral-fg: #52525b;
+  --status-danger-bg: #fdecec;
+  --status-danger-fg: #b91c1c;
+
+  --shadow-panel: 0 1px 2px rgba(20, 20, 22, 0.03), 0 4px 16px -4px rgba(20, 20, 22, 0.04);
+  --shadow-floating: 0 12px 32px -8px rgba(20, 20, 22, 0.14), 0 2px 6px rgba(20, 20, 22, 0.05);
+
+  color-scheme: light;
 }
 
 @theme inline {
+  --color-shell: var(--shell);
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
   --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
   --color-border: var(--border);
+  --color-divider: var(--divider);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
   --color-foreground: var(--foreground);
+  --color-secondary: var(--secondary);
   --color-muted: var(--muted);
+
+  --color-status-translated-bg: var(--status-translated-bg);
+  --color-status-translated-fg: var(--status-translated-fg);
+  --color-status-untranslated-bg: var(--status-untranslated-bg);
+  --color-status-untranslated-fg: var(--status-untranslated-fg);
+  --color-status-outdated-bg: var(--status-outdated-bg);
+  --color-status-outdated-fg: var(--status-outdated-fg);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-fg: var(--status-neutral-fg);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -29,6 +73,12 @@ body {
 }
 
 ::selection {
-  background: #27272a;
-  color: #fafafa;
+  background: #eaeaef;
+  color: #141416;
+}
+
+/* Consistent keyboard focus ring for controls without their own focus style. */
+:where(a, button, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

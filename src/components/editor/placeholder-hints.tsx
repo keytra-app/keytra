@@ -3,7 +3,7 @@ import { AlertTriangleIcon, CheckIcon } from "@/components/ui/icons";
 // Keeps the textarea focused, so the token lands at its cursor.
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
-/** Clickable source placeholders; missing ones are highlighted. */
+/** Clickable light monospace placeholder pills above the target textarea. */
 export function PlaceholderChips({
   placeholders,
   missing,
@@ -17,7 +17,7 @@ export function PlaceholderChips({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-0.5 text-[11px] text-zinc-500">Platzhalter:</span>
+      <span className="mr-0.5 text-[11px] font-medium text-[#8E8E98]">Platzhalter:</span>
       {placeholders.map((token) => {
         const isMissing = missing.has(token);
         return (
@@ -27,13 +27,9 @@ export function PlaceholderChips({
             onMouseDown={keepFocus}
             onClick={() => onInsert(token)}
             title={`„${token}“ an Cursor-Position einfügen`}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] transition-colors ${
-              isMissing
-                ? "border-amber-800/70 bg-amber-950/30 text-amber-300 hover:border-amber-600/80 hover:bg-amber-950/60"
-                : "border-emerald-900/70 bg-emerald-950/30 text-emerald-400/90 hover:border-emerald-700"
-            }`}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#E4E4EA] bg-white px-2 py-0.5 font-mono text-[11px] text-[#141416] shadow-[0_1px_1px_rgba(20,20,22,0.02)] transition-colors hover:border-[#141416] hover:bg-[#FAFAFC]"
           >
-            {!isMissing && <CheckIcon className="h-2.5 w-2.5" />}
+            {!isMissing && <CheckIcon className="h-2.5 w-2.5 text-[#1B7A43]" />}
             <span>{token}</span>
           </button>
         );
@@ -42,6 +38,7 @@ export function PlaceholderChips({
   );
 }
 
+/** Soft pastel yellow inline warning when placeholders from source are missing in target. */
 export function MissingPlaceholderWarning({
   missing,
   onInsert,
@@ -52,9 +49,9 @@ export function MissingPlaceholderWarning({
   return (
     <div
       role="status"
-      className="flex items-start gap-2 rounded-md border border-amber-900/70 bg-amber-950/30 px-3 py-2 text-xs text-amber-300"
+      className="flex items-start gap-2.5 rounded-xl bg-[#FEF5DC] px-3.5 py-2.5 text-xs text-[#9A6300]"
     >
-      <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+      <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A6300]" />
       <div className="min-w-0 flex-1 leading-relaxed">
         <span>
           {missing.length === 1
@@ -68,7 +65,8 @@ export function MissingPlaceholderWarning({
               type="button"
               onMouseDown={keepFocus}
               onClick={() => onInsert(token)}
-              className="cursor-pointer rounded border border-amber-800/80 bg-amber-950/60 px-1 py-0.5 font-mono text-[11px] text-amber-200 hover:bg-amber-900/60"
+              title={`„${token}“ einfügen`}
+              className="cursor-pointer rounded border border-[#E7C666] bg-white/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#9A6300] transition-colors hover:border-[#9A6300] hover:bg-white"
             >
               {token}
             </button>

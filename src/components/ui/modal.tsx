@@ -38,7 +38,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141416]/30 p-4 backdrop-blur-[2px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -47,20 +47,20 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto ${maxWidth} rounded-lg border border-zinc-800 bg-[#111113] p-5`}
+        className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto ${maxWidth} rounded-2xl border border-[#E8E8EC] bg-white p-6 shadow-[var(--shadow-floating)]`}
       >
         <div className="flex items-start justify-between gap-4 pb-4">
           <div className="space-y-1">
-            <h2 id={titleId} className="text-sm font-semibold text-zinc-100">
+            <h2 id={titleId} className="text-[15px] font-semibold tracking-tight text-[#141416]">
               {title}
             </h2>
-            {description && <p className="text-xs text-zinc-400">{description}</p>}
+            {description && <p className="text-xs text-[#52525B]">{description}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Schließen"
-            className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-zinc-200 cursor-pointer"
+            className="rounded-lg p-1.5 text-[#8E8E98] transition-colors hover:bg-[#F4F4F6] hover:text-[#141416] cursor-pointer"
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -74,8 +74,10 @@ export function Modal({
 /** Right-aligned button row at the bottom of a modal. */
 export function ModalActions({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center justify-end gap-2 border-t border-zinc-800/80 pt-4">
+    <div className="flex items-center justify-end gap-2 border-t border-[#ECECF0] pt-4">
       {children}
     </div>
   );
 }
+
+export { Modal as Dialog, ModalActions as DialogActions };

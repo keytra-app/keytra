@@ -95,11 +95,11 @@ export function EditKeyModal({
         </div>
 
         {sourceWillChange && (
-          <div className="flex items-start gap-2 rounded-md border border-amber-900/70 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
-            <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <div className="flex items-start gap-2 rounded-xl border border-[#F4DF9E] bg-[#FEF9E8] px-3 py-2.5 text-xs text-[#9A6300]">
+            <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" />
             <span>
               Eine Änderung des Quelltextes markiert bestehende Übersetzungen dieses Keys in allen
-              Sprachen automatisch als <strong className="font-medium">veraltet</strong>.
+              Sprachen automatisch als <strong className="font-semibold">veraltet</strong>.
             </span>
           </div>
         )}

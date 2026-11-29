@@ -1,6 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
+import { AuthCard } from "@/components/ui/auth-card";
+import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
+import { FieldLabel, Input } from "@/components/ui/input";
 import type { FormState } from "@/lib/action-result";
 
 // Kept inside the client module: constants exported from a "use client" file
@@ -34,44 +38,28 @@ export function AuthForm({
   const [state, formAction, pending] = useActionState(action, undefined);
 
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <form
-        action={formAction}
-        className="w-full max-w-sm space-y-5 rounded-lg border border-zinc-800 bg-[#111113] p-6"
-      >
-        <div className="space-y-1">
-          <h1 className="text-base font-medium text-zinc-100">{title}</h1>
-          {description && <p className="text-sm text-zinc-500">{description}</p>}
-        </div>
-
+    <AuthCard title={title} description={description}>
+      <form action={formAction} className="space-y-4">
         {fields.map((key) => (
-          <label key={key} className="block space-y-1.5">
-            <span className="text-xs text-zinc-400">{FIELDS[key].label}</span>
-            <input
+          <div key={key} className="space-y-1.5">
+            <FieldLabel htmlFor={`auth-${key}`}>{FIELDS[key].label}</FieldLabel>
+            <Input
+              id={`auth-${key}`}
               name={key === "new-password" ? "password" : key}
               type={FIELDS[key].type}
               autoComplete={FIELDS[key].autoComplete}
               required
               minLength={key === "new-password" ? 8 : undefined}
-              className="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-zinc-600"
             />
-          </label>
+          </div>
         ))}
 
-        {state?.error && (
-          <p role="alert" className="text-sm text-red-400">
-            {state.error}
-          </p>
-        )}
+        <FormError>{state?.error}</FormError>
 
-        <button
-          type="submit"
-          disabled={pending}
-          className="w-full rounded border border-zinc-700 bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-950 hover:bg-white disabled:opacity-50"
-        >
+        <Button type="submit" variant="primary" size="md" className="w-full" disabled={pending}>
           {submitLabel}
-        </button>
+        </Button>
       </form>
-    </main>
+    </AuthCard>
   );
 }
