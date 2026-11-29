@@ -1,5 +1,6 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
+  boolean,
   index,
   pgEnum,
   pgTable,
@@ -7,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -16,6 +18,12 @@ const createdAt = () => timestamptz("created_at").notNull().defaultNow();
 export const userRole = pgEnum("user_role", ["admin", "translator"]);
 export const translatorAccess = pgEnum("translator_access", ["all", "selected"]);
 export const translationStatus = pgEnum("translation_status", ["translated", "outdated"]);
+export const translationProviderType = pgEnum("translation_provider_type", [
+  "openai_compatible",
+  "anthropic",
+  "gemini",
+  "deepl",
+]);
 
 // Emails are stored lowercased by the app; uniqueness is case-sensitive at DB level.
 export const users = pgTable("users", {
@@ -64,6 +72,8 @@ export const projects = pgTable("projects", {
   description: text("description"),
   sourceLocale: text("source_locale").notNull(),
   translatorAccess: translatorAccess("translator_access").notNull().default("all"),
+  // Project-wide tone/context for LLM translation, e.g. "Informal German du, keep brand names".
+  translationContext: text("translation_context"),
   createdAt: createdAt(),
 });
 
@@ -131,6 +141,8 @@ export const translations = pgTable(
       .references(() => projectLocales.id, { onDelete: "cascade" }),
     value: text("value").notNull(),
     status: translationStatus("status").notNull().default("translated"),
+    // True only while the value is untouched machine output; any manual save resets it.
+    isMachineTranslated: boolean("is_machine_translated").notNull().default(false),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
     updatedAt: timestamptz("updated_at")
       .notNull()
@@ -157,6 +169,33 @@ export const apiKeys = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("api_keys_project_id_idx").on(t.projectId)],
+);
+
+// BYOK machine translation. encryptedApiKey uses the v1 AES-256-GCM format from @/lib/crypto;
+// it is nullable for keyless endpoints such as a local Ollama.
+export const translationProviders = pgTable(
+  "translation_providers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    type: translationProviderType("type").notNull(),
+    baseUrl: text("base_url"),
+    model: text("model"),
+    encryptedApiKey: text("encrypted_api_key"),
+    keyMask: text("key_mask"),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: timestamptz("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  // At most one default provider.
+  (t) => [
+    uniqueIndex("translation_providers_default_uq")
+      .on(t.isDefault)
+      .where(sql`${t.isDefault}`),
+  ],
 );
 
 // Relations (for db.query.* relational queries)

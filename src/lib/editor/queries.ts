@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { projectLocales, projects, translationKeys, translations, users } from "@/db/schema";
 import { type CurrentUser, requireAuth, requireProjectAccess } from "@/lib/auth/session";
+import { formatPercentage } from "@/lib/i18n/locales";
+import { listProviderOptions, type ProviderOption } from "@/lib/translation/providers";
 
 export type EditorTranslationStatus = "untranslated" | "outdated" | "translated";
 
@@ -17,6 +19,7 @@ export type EditorTranslation = {
   status: "translated" | "outdated";
   updatedAt: string;
   updatedByName: string | null;
+  isMachineTranslated: boolean;
 };
 
 export type SourceKey = {
@@ -36,6 +39,8 @@ export type EditorLocaleOption = {
   id: string;
   code: string;
   name: string;
+  translatedCount: number;
+  percentage: number;
 };
 
 export type EditorPageData = {
@@ -49,11 +54,21 @@ export type EditorPageData = {
   locale: EditorLocaleOption;
   locales: EditorLocaleOption[];
   keys: EditorKeyItem[];
+  /** Empty hides all translation UI. */
+  providers: ProviderOption[];
 };
 
-export async function getEditorData(slug: string, localeCode: string): Promise<EditorPageData> {
-  // Auth first: otherwise 404 vs. login redirect reveals which slugs exist.
-  await requireAuth();
+type TranslationRow = {
+  keyId: string;
+  localeId: string;
+  value: string;
+  status: "translated" | "outdated";
+  updatedAt: Date;
+  updatedByName: string | null;
+  isMachineTranslated: boolean;
+};
+
+async function findProjectBySlug(slug: string) {
   const [project] = await db
     .select({
       id: projects.id,
@@ -64,28 +79,11 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
     .from(projects)
     .where(eq(projects.slug, slug))
     .limit(1);
+  return project ?? null;
+}
 
-  if (!project) notFound();
-
-  const user = await requireProjectAccess(project.id);
-
-  const allLocales = await db
-    .select({
-      id: projectLocales.id,
-      code: projectLocales.code,
-      name: projectLocales.name,
-    })
-    .from(projectLocales)
-    .where(eq(projectLocales.projectId, project.id))
-    .orderBy(asc(projectLocales.code));
-
-  const targetLocales = allLocales.filter((l) => l.code !== project.sourceLocale);
-  const activeLocale = targetLocales.find((l) => l.code === localeCode);
-  if (!activeLocale) notFound();
-
-  const localeById = new Map(targetLocales.map((l) => [l.id, l]));
-
-  const [keyRows, translationRows] = await Promise.all([
+async function loadKeysAndTranslations(projectId: string) {
+  return Promise.all([
     db
       .select({
         id: translationKeys.id,
@@ -95,7 +93,7 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
         sourceValue: translationKeys.sourceValue,
       })
       .from(translationKeys)
-      .where(eq(translationKeys.projectId, project.id))
+      .where(eq(translationKeys.projectId, projectId))
       .orderBy(asc(translationKeys.namespace), asc(translationKeys.key)),
     db
       .select({
@@ -103,61 +101,111 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
         localeId: translations.localeId,
         value: translations.value,
         status: translations.status,
+        isMachineTranslated: translations.isMachineTranslated,
         updatedAt: translations.updatedAt,
         updatedByName: users.name,
       })
       .from(translations)
       .innerJoin(translationKeys, eq(translationKeys.id, translations.keyId))
       .leftJoin(users, eq(users.id, translations.updatedBy))
-      .where(eq(translationKeys.projectId, project.id)),
+      .where(eq(translationKeys.projectId, projectId)),
   ]);
+}
 
+/**
+ * Attaches the active locale's translation and, as references, the finished translations of
+ * the other target locales to every key.
+ */
+function buildEditorKeys(
+  keyRows: SourceKey[],
+  translationRows: TranslationRow[],
+  activeLocaleId: string,
+  targetLocales: EditorLocaleOption[],
+): EditorKeyItem[] {
+  const localeById = new Map(targetLocales.map((l) => [l.id, l]));
   const activeByKey = new Map<string, EditorTranslation>();
   const refsByKey = new Map<string, EditorReferenceTranslation[]>();
 
   for (const row of translationRows) {
-    if (row.localeId === activeLocale.id) {
+    if (row.localeId === activeLocaleId) {
       activeByKey.set(row.keyId, {
         value: row.value,
         status: row.status,
         updatedAt: row.updatedAt.toISOString(),
-        updatedByName: row.updatedByName ?? null,
+        updatedByName: row.updatedByName,
+        isMachineTranslated: row.isMachineTranslated,
       });
       continue;
     }
 
-    if (row.status === "translated" && row.value.length > 0) {
-      const refLocale = localeById.get(row.localeId);
-      if (!refLocale) continue;
-      const list = refsByKey.get(row.keyId) ?? [];
-      list.push({
-        localeCode: refLocale.code,
-        localeName: refLocale.name,
-        value: row.value,
-      });
-      refsByKey.set(row.keyId, list);
+    const refLocale = localeById.get(row.localeId);
+    if (row.status !== "translated" || row.value.length === 0 || !refLocale) continue;
+    const list = refsByKey.get(row.keyId) ?? [];
+    list.push({ localeCode: refLocale.code, localeName: refLocale.name, value: row.value });
+    refsByKey.set(row.keyId, list);
+  }
+
+  return keyRows.map((row) => ({
+    ...row,
+    translation: activeByKey.get(row.id) ?? null,
+    references: (refsByKey.get(row.id) ?? []).sort((a, b) =>
+      a.localeCode.localeCompare(b.localeCode),
+    ),
+  }));
+}
+
+export async function getEditorData(slug: string, localeCode: string): Promise<EditorPageData> {
+  // Auth first: otherwise 404 vs. login redirect reveals which slugs exist.
+  await requireAuth();
+  const project = await findProjectBySlug(slug);
+  if (!project) notFound();
+
+  const user = await requireProjectAccess(project.id);
+
+  const allLocales = await db
+    .select({ id: projectLocales.id, code: projectLocales.code, name: projectLocales.name })
+    .from(projectLocales)
+    .where(eq(projectLocales.projectId, project.id))
+    .orderBy(asc(projectLocales.code));
+
+  const targetLocales = allLocales.filter((l) => l.code !== project.sourceLocale);
+  const activeLocale = targetLocales.find((l) => l.code === localeCode);
+  if (!activeLocale) notFound();
+
+  const [[keyRows, translationRows], providers] = await Promise.all([
+    loadKeysAndTranslations(project.id),
+    listProviderOptions(),
+  ]);
+
+  const translatedByLocale = new Map<string, number>();
+  for (const row of translationRows) {
+    if (row.status === "translated") {
+      translatedByLocale.set(row.localeId, (translatedByLocale.get(row.localeId) ?? 0) + 1);
     }
   }
 
-  const keys: EditorKeyItem[] = keyRows.map((row) => {
-    const references = refsByKey.get(row.id) ?? [];
-    references.sort((a, b) => a.localeCode.localeCompare(b.localeCode));
+  const totalKeys = keyRows.length;
+  const localeOptions: EditorLocaleOption[] = targetLocales.map((loc) => {
+    const translatedCount = translatedByLocale.get(loc.id) ?? 0;
     return {
-      id: row.id,
-      namespace: row.namespace,
-      key: row.key,
-      description: row.description,
-      sourceValue: row.sourceValue,
-      translation: activeByKey.get(row.id) ?? null,
-      references,
+      ...loc,
+      translatedCount,
+      percentage: formatPercentage(translatedCount, totalKeys),
     };
   });
+  const activeTranslatedCount = translatedByLocale.get(activeLocale.id) ?? 0;
+  const activeLocaleOption: EditorLocaleOption = {
+    ...activeLocale,
+    translatedCount: activeTranslatedCount,
+    percentage: formatPercentage(activeTranslatedCount, totalKeys),
+  };
 
   return {
     user,
     project,
-    locale: activeLocale,
-    locales: targetLocales,
-    keys,
+    locale: activeLocaleOption,
+    locales: localeOptions,
+    providers,
+    keys: buildEditorKeys(keyRows, translationRows, activeLocale.id, localeOptions),
   };
 }

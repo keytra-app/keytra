@@ -31,6 +31,12 @@ COPY --from=builder /app/dist/migrate.mjs ./dist/migrate.mjs
 COPY --chmod=755 docker-entrypoint.sh ./
 # App files stay root-owned (read-only for the app); only the Next cache is writable.
 RUN mkdir -p .next/cache && chown nextjs:nodejs .next/cache
+# Last, so a new version does not invalidate the layers above.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 USER nextjs
 EXPOSE 3000
+# busybox wget ships with alpine; /api/health also checks the database.
+HEALTHCHECK --interval=10s --timeout=6s --start-period=30s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1
 ENTRYPOINT ["./docker-entrypoint.sh"]
