@@ -1,12 +1,26 @@
 import type { ReactNode } from "react";
 
-type BadgeVariant = "neutral" | "success" | "warning" | "danger";
+export type BadgeVariant =
+  | "neutral"
+  | "solid"
+  | "success"
+  | "info"
+  | "warning"
+  | "danger"
+  | "translated"
+  | "untranslated"
+  | "outdated";
 
 const VARIANTS: Record<BadgeVariant, string> = {
-  neutral: "border-zinc-800 bg-zinc-900/80 text-zinc-300",
-  success: "border-emerald-900/70 bg-emerald-950/50 text-emerald-400",
-  warning: "border-amber-900/70 bg-amber-950/50 text-amber-400",
-  danger: "border-red-900/70 bg-red-950/50 text-red-400",
+  neutral: "bg-[#F0F0F4] text-[#52525B]",
+  solid: "bg-[#141416] text-white",
+  success: "bg-[#E6F6EC] text-[#1B7A43]",
+  translated: "bg-[#E6F6EC] text-[#1B7A43]",
+  info: "bg-[#E7F1FE] text-[#1D63D6]",
+  untranslated: "bg-[#E7F1FE] text-[#1D63D6]",
+  warning: "bg-[#FEF5DC] text-[#9A6300]",
+  outdated: "bg-[#FEF5DC] text-[#9A6300]",
+  danger: "bg-[#FDECEC] text-[#B91C1C]",
 };
 
 export function Badge({
@@ -22,7 +36,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] leading-none font-medium ${VARIANTS[variant]} ${mono ? "font-mono" : ""} ${className}`.trim()}
+      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs leading-4 font-medium ${VARIANTS[variant]} ${mono ? "font-mono" : ""} ${className}`.trim()}
     >
       {children}
     </span>

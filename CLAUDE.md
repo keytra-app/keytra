@@ -7,14 +7,16 @@ Stack: Next.js (App Router, strict TS, Tailwind, `output: "standalone"`), Drizzl
 
 ## Scope (strict MVP)
 
-- No Git sync, no SMTP/email delivery, no AI/machine translation.
+- No Git sync, no SMTP/email delivery.
+- Machine translation only via BYOK providers (`src/lib/translation-providers/`): native `fetch`, no provider SDKs; API keys only AES-GCM-encrypted via `src/lib/crypto.ts`, never decrypted into responses or logs.
 - No feature creep: build only what was explicitly requested. Note ideas, don't implement them.
 - No new dependencies for things the platform or existing libraries already do.
 
 ## UI
 
-- Dark mode first, ultra-minimal: dark neutral/zinc tones, fine 1px borders, hardly any shadows or color.
-- Monospace for translation keys, locale codes, API keys and other codes.
+- Light-mode first, crisp tactile minimalism: cool-gray app shell (`#F4F4F6`) framing pure white inset content panels (`#FFFFFF`, `1px solid #E8E8EC`, `rounded-2xl`, subtle shadow).
+- Monochrome high-contrast accents (`#141416` primary buttons, active checkboxes, floating bulk bars) paired with borderless pastel status pills (translated `#E6F6EC`/`#1B7A43`, untranslated `#E7F1FE`/`#1D63D6`, outdated `#FEF5DC`/`#9A6300`, neutral `#F0F0F4`/`#52525B`).
+- Clean geometric sans (`Geist`, `tabular-nums` for KPIs and counts); monospace (`Geist Mono`) for translation keys, slugs, locale codes, API keys, and other codes.
 - UI strings are currently German.
 
 ## Architecture

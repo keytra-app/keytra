@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
+import type { TranslatorAccess } from "@/lib/auth/session";
 import { updateProjectAccessAction } from "@/lib/projects/actions";
 import type { TranslatorOption } from "@/lib/projects/queries";
 
@@ -15,13 +17,13 @@ export function AccessPanel({
   initialMemberIds,
 }: {
   projectId: string;
-  initialAccess: "all" | "selected";
+  initialAccess: TranslatorAccess;
   translators: TranslatorOption[];
   initialMemberIds: string[];
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [mode, setMode] = useState<"all" | "selected">(initialAccess);
+  const [mode, setMode] = useState(initialAccess);
   const [selectedIds, setSelectedIds] = useState<string[]>(initialMemberIds);
   const [pending, startTransition] = useTransition();
 
@@ -55,80 +57,53 @@ export function AccessPanel({
   }
 
   return (
-    <section className="space-y-5">
+    <section className="max-w-3xl space-y-5">
       <div className="space-y-0.5">
-        <h2 className="text-sm font-medium text-zinc-100">Translator-Zugriff</h2>
-        <p className="text-xs text-zinc-500">
-          Admins haben immer Zugriff auf alle Projekte. Lege fest, welche Translators dieses Projekt sehen und übersetzen dürfen.
+        <h2 className="text-sm font-semibold text-[#141416]">Übersetzer-Zugriff</h2>
+        <p className="text-xs text-[#71717A]">
+          Admins haben immer Zugriff auf alle Projekte. Lege fest, welche Übersetzer dieses Projekt
+          sehen und übersetzen dürfen.
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => setMode("all")}
-          className={`flex flex-col gap-1 rounded-lg border p-4 text-left transition-colors cursor-pointer ${
-            mode === "all"
-              ? "border-zinc-500 bg-[#111113]"
-              : "border-zinc-800 bg-[#111113]/50 hover:border-zinc-700"
-          }`}
+        <AccessModeCard
+          title="Alle Übersetzer"
+          active={mode === "all"}
+          onSelect={() => setMode("all")}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-zinc-100">Alle Translators</span>
-            <span
-              className={`h-3.5 w-3.5 rounded-full border ${
-                mode === "all" ? "border-zinc-100 bg-zinc-100" : "border-zinc-700"
-              }`}
-            />
-          </div>
-          <p className="text-xs text-zinc-500">
-            Jeder Account mit Rolle <span className="font-mono text-zinc-400">translator</span> hat automatisch Zugriff.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMode("selected")}
-          className={`flex flex-col gap-1 rounded-lg border p-4 text-left transition-colors cursor-pointer ${
-            mode === "selected"
-              ? "border-zinc-500 bg-[#111113]"
-              : "border-zinc-800 bg-[#111113]/50 hover:border-zinc-700"
-          }`}
+          Jeder Account mit der Rolle <span className="font-medium text-[#141416]">Übersetzer</span>{" "}
+          hat automatisch Zugriff.
+        </AccessModeCard>
+        <AccessModeCard
+          title="Nur ausgewählte Übersetzer"
+          active={mode === "selected"}
+          onSelect={() => setMode("selected")}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-zinc-100">Nur ausgewählte Translators</span>
-            <span
-              className={`h-3.5 w-3.5 rounded-full border ${
-                mode === "selected" ? "border-zinc-100 bg-zinc-100" : "border-zinc-700"
-              }`}
-            />
-          </div>
-          <p className="text-xs text-zinc-500">
-            Nur die unten ausgewählten Translators sehen dieses Projekt.
-          </p>
-        </button>
+          Nur die unten ausgewählten Übersetzer sehen dieses Projekt.
+        </AccessModeCard>
       </div>
 
       {mode === "selected" && (
-        <div className="rounded-lg border border-zinc-800 bg-[#111113]">
-          <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2.5">
-            <span className="text-xs font-medium text-zinc-300">
-              Freigegebene Translators ({selectedIds.length}/{translators.length})
+        <div className="overflow-hidden rounded-xl border border-[#E8E8EC] bg-white">
+          <div className="flex items-center justify-between border-b border-[#ECECF0] bg-[#FAFAFC] px-4 py-2.5">
+            <span className="text-xs font-medium text-[#52525B]">
+              Freigegebene Übersetzer ({selectedIds.length}/{translators.length})
             </span>
             {translators.length > 0 && (
-              <div className="flex items-center gap-2 text-[11px]">
+              <div className="flex items-center gap-2 text-[11px] font-medium">
                 <button
                   type="button"
                   onClick={() => setSelectedIds(translators.map((t) => t.id))}
-                  className="text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                  className="text-[#71717A] transition-colors hover:text-[#141416] cursor-pointer"
                 >
                   Alle
                 </button>
-                <span className="text-zinc-700">·</span>
+                <span className="text-[#D4D4DC]">·</span>
                 <button
                   type="button"
                   onClick={() => setSelectedIds([])}
-                  className="text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                  className="text-[#71717A] transition-colors hover:text-[#141416] cursor-pointer"
                 >
                   Keine
                 </button>
@@ -137,32 +112,43 @@ export function AccessPanel({
           </div>
 
           {translators.length === 0 ? (
-            <div className="px-4 py-6 text-xs text-zinc-500">
-              Noch keine Translator-Accounts vorhanden.{" "}
-              <Link href="/settings/users" className="text-zinc-300 underline underline-offset-4 hover:text-white">
+            <div className="px-4 py-6 text-xs text-[#71717A]">
+              Noch keine Übersetzer-Accounts vorhanden.{" "}
+              <Link
+                href="/settings/users"
+                className="font-medium text-[#141416] underline decoration-[#D4D4DC] underline-offset-4 hover:decoration-[#141416]"
+              >
                 Team verwalten
               </Link>
             </div>
           ) : (
-            <ul className="divide-y divide-zinc-800/70">
+            <ul className="divide-y divide-[#EFEFF3]">
               {translators.map((translator) => {
                 const checked = selectedSet.has(translator.id);
                 return (
                   <li key={translator.id}>
-                    <label className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-zinc-900/50 cursor-pointer">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleMember(translator.id)}
-                          className="h-3.5 w-3.5 rounded border-zinc-700 bg-[#09090b] accent-zinc-100 cursor-pointer"
-                        />
+                    <div
+                      onClick={() => toggleMember(translator.id)}
+                      className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#FAFAFC]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={checked}
+                            onChange={() => toggleMember(translator.id)}
+                            aria-label={`${translator.name} auswählen`}
+                          />
+                        </span>
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-zinc-200">{translator.name}</p>
-                          <p className="truncate font-mono text-[11px] text-zinc-500">{translator.email}</p>
+                          <p className="truncate text-xs font-medium text-[#141416]">
+                            {translator.name}
+                          </p>
+                          <p className="truncate font-mono text-[11px] text-[#8E8E98]">
+                            {translator.email}
+                          </p>
                         </div>
                       </div>
-                    </label>
+                    </div>
                   </li>
                 );
               })}
@@ -177,5 +163,41 @@ export function AccessPanel({
         </Button>
       </div>
     </section>
+  );
+}
+
+function AccessModeCard({
+  title,
+  active,
+  onSelect,
+  children,
+}: {
+  title: string;
+  active: boolean;
+  onSelect: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border p-4 text-left transition-colors ${
+        active
+          ? "border-[#141416] bg-[#FAFAFC] shadow-[0_1px_2px_rgba(20,20,22,0.04)]"
+          : "border-[#E8E8EC] bg-white hover:border-[#CFCFD8] hover:bg-[#FAFAFC]/60"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-semibold text-[#141416]">{title}</span>
+        <span
+          className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${
+            active ? "border-[#141416] bg-[#141416]" : "border-[#D4D4DC] bg-white"
+          }`}
+        >
+          {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+        </span>
+      </div>
+      <p className="text-xs leading-relaxed text-[#71717A]">{children}</p>
+    </button>
   );
 }
