@@ -1,7 +1,14 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNull, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { projectLocales, projects, translationKeys, translations, users } from "@/db/schema";
+import {
+  projectLocales,
+  projects,
+  revisions,
+  translationKeys,
+  translations,
+  users,
+} from "@/db/schema";
 import { type CurrentUser, requireAuth, requireProjectAccess } from "@/lib/auth/session";
 import { formatPercentage } from "@/lib/i18n/locales";
 import { listProviderOptions, type ProviderOption } from "@/lib/translation/providers";
@@ -33,6 +40,8 @@ export type SourceKey = {
 export type EditorKeyItem = SourceKey & {
   translation: EditorTranslation | null;
   references: EditorReferenceTranslation[];
+  /** Finished translation of another key with the identical source text (exact match only). */
+  suggestion: string | null;
 };
 
 export type EditorLocaleOption = {
@@ -54,6 +63,8 @@ export type EditorPageData = {
   locale: EditorLocaleOption;
   locales: EditorLocaleOption[];
   keys: EditorKeyItem[];
+  /** Revisions of the source and the active locale, by key id; missing means none. */
+  historyCounts: Record<string, number>;
   /** Empty hides all translation UI. */
   providers: ProviderOption[];
 };
@@ -145,13 +156,28 @@ function buildEditorKeys(
     refsByKey.set(row.keyId, list);
   }
 
-  return keyRows.map((row) => ({
-    ...row,
-    translation: activeByKey.get(row.id) ?? null,
-    references: (refsByKey.get(row.id) ?? []).sort((a, b) =>
-      a.localeCode.localeCompare(b.localeCode),
-    ),
-  }));
+  // Mini translation memory: same source text, already translated in this locale.
+  const sourceById = new Map(keyRows.map((row) => [row.id, row.sourceValue]));
+  const bySource = new Map<string, string>();
+  for (const [keyId, t] of activeByKey) {
+    const source = sourceById.get(keyId);
+    if (t.status === "translated" && source?.trim() && !bySource.has(source)) {
+      bySource.set(source, t.value);
+    }
+  }
+
+  return keyRows.map((row) => {
+    const translation = activeByKey.get(row.id) ?? null;
+    const suggestion = bySource.get(row.sourceValue) ?? null;
+    return {
+      ...row,
+      translation,
+      references: (refsByKey.get(row.id) ?? []).sort((a, b) =>
+        a.localeCode.localeCompare(b.localeCode),
+      ),
+      suggestion: translation?.status === "translated" ? null : suggestion,
+    };
+  });
 }
 
 export async function getEditorData(slug: string, localeCode: string): Promise<EditorPageData> {
@@ -172,10 +198,26 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
   const activeLocale = targetLocales.find((l) => l.code === localeCode);
   if (!activeLocale) notFound();
 
-  const [[keyRows, translationRows], providers] = await Promise.all([
+  const [[keyRows, translationRows], providers, historyRows] = await Promise.all([
     loadKeysAndTranslations(project.id),
     listProviderOptions(),
+    db
+      .select({ namespace: revisions.namespace, keyName: revisions.keyName, count: count() })
+      .from(revisions)
+      .where(
+        and(
+          eq(revisions.projectId, project.id),
+          or(isNull(revisions.locale), eq(revisions.locale, activeLocale.code)),
+        ),
+      )
+      .groupBy(revisions.namespace, revisions.keyName),
   ]);
+  const historyByName = new Map(historyRows.map((r) => [`${r.namespace}\0${r.keyName}`, r.count]));
+  const historyCounts: Record<string, number> = {};
+  for (const k of keyRows) {
+    const n = historyByName.get(`${k.namespace}\0${k.key}`);
+    if (n) historyCounts[k.id] = n;
+  }
 
   const translatedByLocale = new Map<string, number>();
   for (const row of translationRows) {
@@ -206,6 +248,7 @@ export async function getEditorData(slug: string, localeCode: string): Promise<E
     locale: activeLocaleOption,
     locales: localeOptions,
     providers,
+    historyCounts,
     keys: buildEditorKeys(keyRows, translationRows, activeLocale.id, localeOptions),
   };
 }

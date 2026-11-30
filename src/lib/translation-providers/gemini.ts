@@ -9,7 +9,7 @@ type GenerateContentResponse = {
 };
 
 export function createGeminiAdapter(config: ProviderConfig): TranslationProviderAdapter {
-  if (!config.apiKey) throw new TranslationProviderError("Gemini benötigt einen API-Key.");
+  if (!config.apiKey) throw new TranslationProviderError("Gemini requires an API key.");
   const model = encodeURIComponent(config.model || GEMINI_DEFAULT_MODEL);
   // Key goes in a header, not the query string, so it never shows up in URLs or error messages.
   const url = `${trimSlash(config.baseUrl || GEMINI_DEFAULT_BASE_URL)}/models/${model}:generateContent`;
@@ -29,7 +29,7 @@ export function createGeminiAdapter(config: ProviderConfig): TranslationProvider
           options.signal,
         )) as GenerateContentResponse;
         const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
-        if (!text) throw new TranslationProviderError("Leere Modellantwort.");
+        if (!text) throw new TranslationProviderError("Empty model response.");
         return text;
       }),
   };

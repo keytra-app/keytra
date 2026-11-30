@@ -22,7 +22,7 @@ export async function authenticateApiKey(request: Request, projectSlug: string) 
   if (!token) return null;
 
   const [row] = await db
-    .select({ apiKeyId: apiKeys.id, project: projects })
+    .select({ apiKeyId: apiKeys.id, apiKeyName: apiKeys.name, project: projects })
     .from(apiKeys)
     .innerJoin(projects, eq(projects.id, apiKeys.projectId))
     .where(eq(apiKeys.keyHash, sha256(token)))
@@ -37,5 +37,5 @@ export async function authenticateApiKey(request: Request, projectSlug: string) 
       .where(eq(apiKeys.id, row.apiKeyId))
       .catch((e) => console.error("Failed to update api key lastUsedAt", e)),
   );
-  return row.project;
+  return { ...row.project, apiKeyName: row.apiKeyName };
 }

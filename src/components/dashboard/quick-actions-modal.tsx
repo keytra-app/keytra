@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
 import {
   CornerDownLeftIcon,
   GlobeIcon,
@@ -18,6 +19,7 @@ export type SidebarLocale = {
   code: string;
   name: string;
   percentage: number;
+  outdated: number;
 };
 
 export type SidebarProject = {
@@ -28,9 +30,13 @@ export type SidebarProject = {
   totalKeys: number;
   namespaces: string[];
   locales: SidebarLocale[];
+  avatarUrl: string | null;
+  avatarColor: string | null;
+  /** Translated share over all target locales; null when there is nothing to translate. */
+  percentage: number | null;
 };
 
-type CommandGroup = "Aktionen" | "Navigation" | "Projekte" | "Zielsprachen";
+type CommandGroup = "Actions" | "Navigation" | "Projects" | "Locales";
 
 type CommandItem = {
   id: string;
@@ -44,14 +50,7 @@ type CommandItem = {
   onSelect: () => void;
 };
 
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "K";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-const GROUP_ORDER: CommandGroup[] = ["Aktionen", "Projekte", "Zielsprachen", "Navigation"];
+const GROUP_ORDER: CommandGroup[] = ["Actions", "Projects", "Locales", "Navigation"];
 
 /** Mount only while open so search state starts fresh on every open. */
 export function QuickActionsModal({
@@ -87,10 +86,10 @@ export function QuickActionsModal({
     if (isAdmin) {
       items.push({
         id: "action-new-project",
-        group: "Aktionen",
-        label: "+ Neues Projekt",
-        subtitle: "Neues Übersetzungsprojekt anlegen",
-        searchText: "neues projekt erstellen anlegen create project",
+        group: "Actions",
+        label: "New Project",
+        subtitle: "Create a new translation project",
+        searchText: "new create add project",
         icon: <PlusIcon className="h-4 w-4 text-[#141416]" />,
         onSelect: () => {
           onClose();
@@ -101,10 +100,10 @@ export function QuickActionsModal({
       if (projects.length > 0) {
         items.push({
           id: "action-new-key",
-          group: "Aktionen",
-          label: "+ Neuer Key",
-          subtitle: "Übersetzungs-Key direkt anlegen",
-          searchText: "neuer key erstellen hinzufügen create key translation",
+          group: "Actions",
+          label: "New Key",
+          subtitle: "Add a translation key to a project",
+          searchText: "new create add key translation",
           icon: <KeyIcon className="h-4 w-4 text-[#141416]" />,
           onSelect: () => {
             onClose();
@@ -117,15 +116,18 @@ export function QuickActionsModal({
     for (const project of projects) {
       items.push({
         id: `project-${project.id}`,
-        group: "Projekte",
+        group: "Projects",
         label: project.name,
         monoBadge: project.slug,
-        meta: `${project.totalKeys} Keys`,
-        searchText: `${project.name} ${project.slug} ${project.sourceLocale} projekt`,
+        meta: `${project.totalKeys} ${project.totalKeys === 1 ? "key" : "keys"}`,
+        searchText: `${project.name} ${project.slug} ${project.sourceLocale} project`,
         icon: (
-          <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#EAEAEF] text-[10px] font-semibold text-[#141416]">
-            {getInitials(project.name)}
-          </span>
+          <Avatar
+            src={project.avatarUrl}
+            name={project.name}
+            color={project.avatarColor}
+            className="h-5 w-5 rounded-[5px] text-[10px]"
+          />
         ),
         onSelect: () => {
           onClose();
@@ -138,11 +140,11 @@ export function QuickActionsModal({
       for (const locale of project.locales) {
         items.push({
           id: `locale-${project.id}-${locale.id}`,
-          group: "Zielsprachen",
+          group: "Locales",
           label: `${project.name} · ${locale.name}`,
           monoBadge: locale.code,
           meta: formatPercent(project.totalKeys > 0 ? locale.percentage : null),
-          searchText: `${project.name} ${project.slug} ${locale.code} ${locale.name} sprache übersetzen editor`,
+          searchText: `${project.name} ${project.slug} ${locale.code} ${locale.name} locale language translate editor`,
           icon: <GlobeIcon className="h-4 w-4 text-[#52525B]" />,
           onSelect: () => {
             onClose();
@@ -156,8 +158,8 @@ export function QuickActionsModal({
       id: "nav-dashboard",
       group: "Navigation",
       label: "Dashboard",
-      subtitle: "Projektübersicht öffnen",
-      searchText: "dashboard start übersicht home projekte",
+      subtitle: "Open the project overview",
+      searchText: "dashboard home overview projects",
       icon: <LayoutGridIcon className="h-4 w-4 text-[#52525B]" />,
       onSelect: () => {
         onClose();
@@ -169,9 +171,9 @@ export function QuickActionsModal({
       items.push({
         id: "nav-team",
         group: "Navigation",
-        label: "Mitglieder & Einladungen",
-        subtitle: "Team, Rollen und Einladungslinks verwalten",
-        searchText: "team members invites mitglieder einladungen benutzer users settings",
+        label: "Members & Invites",
+        subtitle: "Manage team, roles and invite links",
+        searchText: "team members invites users roles settings",
         icon: <UsersIcon className="h-4 w-4 text-[#52525B]" />,
         onSelect: () => {
           onClose();
@@ -235,7 +237,7 @@ export function QuickActionsModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Schnellaktionen"
+        aria-label="Quick Actions"
         className="flex max-h-[70dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E8E8EC] bg-white shadow-[var(--shadow-floating)]"
       >
         <div className="flex items-center gap-2.5 border-b border-[#ECECF0] px-4 py-3">
@@ -248,7 +250,7 @@ export function QuickActionsModal({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Springe zu Projekt, Zielsprache oder Aktion …"
+            placeholder="Jump to a project, locale or action…"
             className="w-full bg-transparent text-sm text-[#141416] placeholder:text-[#8E8E98] outline-none"
           />
           <kbd className="shrink-0 rounded border border-[#E8E8EC] bg-[#F4F4F6] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#8E8E98]">
@@ -259,7 +261,7 @@ export function QuickActionsModal({
         <div className="flex-1 overflow-y-auto p-2">
           {grouped.length === 0 ? (
             <div className="px-4 py-10 text-center text-xs text-[#8E8E98]">
-              Keine Treffer für „{query}“.
+              No results for “{query}”.
             </div>
           ) : (
             <div className="space-y-3 py-1">
@@ -329,8 +331,8 @@ export function QuickActionsModal({
         </div>
 
         <div className="flex items-center justify-between border-t border-[#ECECF0] bg-[#F9F9FB] px-4 py-2 text-[11px] text-[#8E8E98]">
-          <span>↑↓ Navigieren · ↵ Öffnen</span>
-          <span className="font-mono">Keytra Schnellaktionen</span>
+          <span>↑↓ Navigate · ↵ Open</span>
+          <span>Keytra Quick Actions</span>
         </div>
       </div>
     </div>

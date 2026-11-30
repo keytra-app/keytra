@@ -78,7 +78,7 @@ export function CreateKeyModal({
       }
 
       onCreated?.(result.item, keepOpen);
-      toast(`Key „${result.item.key}“ angelegt.`);
+      toast(`Key “${result.item.key}” created.`);
 
       if (!keepOpen) {
         onClose();
@@ -97,14 +97,14 @@ export function CreateKeyModal({
     <Modal
       open
       onClose={() => !pending && onClose()}
-      title="Key hinzufügen"
-      description="Neuen Übersetzungs-Key direkt im Projekt anlegen."
+      title="Add key"
+      description="Create a new translation key in this project."
       maxWidth="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-left">
         {selectableProject && (
           <div className="space-y-1.5">
-            <FieldLabel htmlFor="create-key-project">Projekt</FieldLabel>
+            <FieldLabel htmlFor="create-key-project">Project</FieldLabel>
             <Select
               id="create-key-project"
               value={projectId}
@@ -138,12 +138,12 @@ export function CreateKeyModal({
                 {ns}
               </option>
             ))}
-            <option value={NEW_NAMESPACE}>Neuer Namespace …</option>
+            <option value={NEW_NAMESPACE}>New namespace…</option>
           </Select>
           {isNewNamespace && (
             <Input
               mono
-              aria-label="Name des neuen Namespace"
+              aria-label="New namespace name"
               value={newNamespace}
               onChange={(e) => setNewNamespace(e.target.value)}
               placeholder="z. B. checkout"
@@ -170,32 +170,29 @@ export function CreateKeyModal({
         </div>
 
         <div className="space-y-1.5">
-          <FieldLabel
-            htmlFor="create-key-source"
-            hint={`Ausgangssprache (${project.sourceLocale})`}
-          >
-            Quelltext
+          <FieldLabel htmlFor="create-key-source" hint={`Source text (${project.sourceLocale})`}>
+            Source text
           </FieldLabel>
           <Textarea
             id="create-key-source"
             rows={3}
             value={sourceValue}
             onChange={(e) => setSourceValue(e.target.value)}
-            placeholder="Text in der Ausgangssprache …"
+            placeholder="Text in the source language…"
             required
           />
         </div>
 
         <div className="space-y-1.5">
           <FieldLabel htmlFor="create-key-desc" hint="Optional">
-            Kontext / Beschreibung
+            Context / description
           </FieldLabel>
           <Textarea
             id="create-key-desc"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Hinweis für Übersetzer, z. B. Wo erscheint der Text?"
+            placeholder="Note for translators, e.g. where does the text appear?"
             maxLength={1000}
           />
         </div>
@@ -206,14 +203,14 @@ export function CreateKeyModal({
           <Checkbox
             checked={keepOpen}
             onChange={(e) => setKeepOpen(e.target.checked)}
-            label="Danach weiteren Key anlegen"
+            label="Create another key afterwards"
           />
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" onClick={onClose} disabled={pending}>
-              Abbrechen
+              Cancel
             </Button>
             <Button type="submit" variant="primary" disabled={pending}>
-              {pending ? "Speichere …" : "Key anlegen"}
+              {pending ? "Saving…" : "Create key"}
             </Button>
           </div>
         </div>

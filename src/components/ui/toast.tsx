@@ -58,7 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(item.id)}
-              aria-label="Hinweis schließen"
+              aria-label="Dismiss notification"
               className="shrink-0 rounded p-0.5 text-[#8E8E98] transition-colors hover:bg-[#F4F4F6] hover:text-[#141416] cursor-pointer"
             >
               <XIcon className="h-3.5 w-3.5" />

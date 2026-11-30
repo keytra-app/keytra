@@ -1,16 +1,10 @@
 "use server";
 
 import { type ActionResult, asText } from "@/lib/action-result";
+import { isValidNamespace } from "@/lib/api/http";
 import { requireAdmin, requireProjectAccess, UUID_RE } from "@/lib/auth/session";
 import { findProjectById, revalidateProject } from "@/lib/projects/lookup";
-import {
-  deleteKey,
-  deleteKeysBulk,
-  insertKey,
-  markKeysOutdated,
-  saveTranslation,
-  updateKey,
-} from "./keys";
+import { deleteKeys, insertKey, saveTranslation, updateKey } from "./keys";
 import type { SourceKey } from "./queries";
 
 const MAX_KEY_LENGTH = 512;
@@ -19,18 +13,20 @@ const MAX_DESCRIPTION_LENGTH = 1000;
 // Stays well below Postgres' 65535 bind-parameter limit for the `inArray` queries.
 const MAX_BULK_KEYS = 10_000;
 
-const INVALID_ID = { ok: false, error: "Ungültige ID." } as const;
-const INVALID_SOURCE = { ok: false, error: "Ungültiger Quelltext." } as const;
-const PROJECT_NOT_FOUND = { ok: false, error: "Projekt nicht gefunden." } as const;
-const KEY_NOT_FOUND = { ok: false, error: "Key nicht gefunden." } as const;
+const INVALID_ID = { ok: false, error: "Invalid ID." } as const;
+const INVALID_SOURCE = { ok: false, error: "Invalid source text." } as const;
+const PROJECT_NOT_FOUND = { ok: false, error: "Project not found." } as const;
+const KEY_NOT_FOUND = { ok: false, error: "Key not found." } as const;
 const DESCRIPTION_TOO_LONG = {
   ok: false,
-  error: `Beschreibung darf maximal ${MAX_DESCRIPTION_LENGTH} Zeichen lang sein.`,
+  error: `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters.`,
 } as const;
 
 // Server Action inputs are untrusted at runtime, whatever their static type says.
 const isStorableText = (value: unknown): value is string =>
   typeof value === "string" && !value.includes("\0");
+
+const actorOf = (user: { id: string; name: string }) => ({ id: user.id, label: user.name });
 
 const isValidDescription = (description: string | null) =>
   !description || (description.length <= MAX_DESCRIPTION_LENGTH && isStorableText(description));
@@ -49,10 +45,10 @@ export async function saveTranslationAction(input: {
 
   const user = await requireProjectAccess(input.projectId);
 
-  if (!isStorableText(input.value)) return { ok: false, error: "Ungültiger Übersetzungstext." };
+  if (!isStorableText(input.value)) return { ok: false, error: "Invalid translation text." };
   if (typeof input.sourceValue !== "string") return INVALID_SOURCE;
 
-  const result = await saveTranslation({ ...input, userId: user.id });
+  const result = await saveTranslation({ ...input, actor: { id: user.id, label: user.name } });
   if (!result.ok) return result;
 
   revalidateProject(result.projectSlug);
@@ -66,22 +62,22 @@ export async function createKeyAction(input: {
   sourceValue: string;
   description?: string;
 }): Promise<ActionResult<{ item: SourceKey }>> {
-  await requireAdmin();
+  const user = await requireAdmin();
 
-  if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Ungültige Projekt-ID." };
+  if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Invalid project ID." };
 
   const namespace = asText(input.namespace).trim() || "default";
   const key = asText(input.key).trim();
   const description = asText(input.description).trim() || null;
 
-  if (namespace.length > MAX_NAMESPACE_LENGTH || namespace.includes("\0")) {
+  if (namespace.length > MAX_NAMESPACE_LENGTH || !isValidNamespace(namespace)) {
     return {
       ok: false,
-      error: `Namespace darf maximal ${MAX_NAMESPACE_LENGTH} Zeichen lang sein.`,
+      error: `Namespace must be at most ${MAX_NAMESPACE_LENGTH} characters and can’t be “*”.`,
     };
   }
   if (!key || key.length > MAX_KEY_LENGTH || key.includes("\0")) {
-    return { ok: false, error: `Key muss zwischen 1 und ${MAX_KEY_LENGTH} Zeichen lang sein.` };
+    return { ok: false, error: `Key must be between 1 and ${MAX_KEY_LENGTH} characters.` };
   }
   if (!isStorableText(input.sourceValue)) return INVALID_SOURCE;
   if (!isValidDescription(description)) return DESCRIPTION_TOO_LONG;
@@ -89,15 +85,18 @@ export async function createKeyAction(input: {
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
-  const item = await insertKey({
-    projectId: project.id,
-    namespace,
-    key,
-    sourceValue: input.sourceValue,
-    description,
-  });
+  const item = await insertKey(
+    {
+      projectId: project.id,
+      namespace,
+      key,
+      sourceValue: input.sourceValue,
+      description,
+    },
+    actorOf(user),
+  );
   if (!item) {
-    return { ok: false, error: `Der Key „${key}“ existiert bereits im Namespace „${namespace}“.` };
+    return { ok: false, error: `The key “${key}” already exists in namespace “${namespace}”.` };
   }
 
   revalidateProject(project.slug);
@@ -112,7 +111,7 @@ export async function updateKeyAction(input: {
 }): Promise<
   ActionResult<{ sourceChanged: boolean; sourceValue: string; description: string | null }>
 > {
-  await requireAdmin();
+  const user = await requireAdmin();
 
   if (!UUID_RE.test(input.projectId) || !UUID_RE.test(input.keyId)) return INVALID_ID;
   if (input.sourceValue !== undefined && !isStorableText(input.sourceValue)) {
@@ -126,10 +125,12 @@ export async function updateKeyAction(input: {
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
-  const result = await updateKey(project.id, input.keyId, {
-    sourceValue: input.sourceValue,
-    description,
-  });
+  const result = await updateKey(
+    project.id,
+    input.keyId,
+    { sourceValue: input.sourceValue, description },
+    actorOf(user),
+  );
   if (!result) return KEY_NOT_FOUND;
 
   revalidateProject(project.slug);
@@ -140,14 +141,15 @@ export async function deleteKeyAction(input: {
   projectId: string;
   keyId: string;
 }): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
 
   if (!UUID_RE.test(input.projectId) || !UUID_RE.test(input.keyId)) return INVALID_ID;
 
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
-  if (!(await deleteKey(project.id, input.keyId))) return KEY_NOT_FOUND;
+  const meta = { source: "editor", actor: actorOf(user) } as const;
+  if (!(await deleteKeys(project.id, [input.keyId], meta))) return KEY_NOT_FOUND;
 
   revalidateProject(project.slug);
   return { ok: true };
@@ -163,43 +165,25 @@ function sanitizeKeyIds(rawIds: unknown): string[] | null {
   return [...unique];
 }
 
-export async function bulkMarkKeysOutdatedAction(input: {
-  projectId: string;
-  keyIds: string[];
-}): Promise<ActionResult<{ matchedKeys: number; updatedTranslations: number }>> {
-  await requireAdmin();
-
-  if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Ungültige Projekt-ID." };
-  const keyIds = sanitizeKeyIds(input.keyIds);
-  if (!keyIds || keyIds.length === 0) {
-    return { ok: false, error: "Bitte mindestens einen gültigen Key auswählen." };
-  }
-
-  const project = await findProjectById(input.projectId);
-  if (!project) return PROJECT_NOT_FOUND;
-
-  const result = await markKeysOutdated(project.id, keyIds);
-
-  revalidateProject(project.slug);
-  return { ok: true, ...result };
-}
-
 export async function bulkDeleteKeysAction(input: {
   projectId: string;
   keyIds: string[];
 }): Promise<ActionResult<{ deletedCount: number }>> {
-  await requireAdmin();
+  const user = await requireAdmin();
 
-  if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Ungültige Projekt-ID." };
+  if (!UUID_RE.test(input.projectId)) return { ok: false, error: "Invalid project ID." };
   const keyIds = sanitizeKeyIds(input.keyIds);
   if (!keyIds || keyIds.length === 0) {
-    return { ok: false, error: "Bitte mindestens einen gültigen Key auswählen." };
+    return { ok: false, error: "Select at least one valid key." };
   }
 
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
-  const deletedCount = await deleteKeysBulk(project.id, keyIds);
+  const deletedCount = await deleteKeys(project.id, keyIds, {
+    source: "bulk",
+    actor: actorOf(user),
+  });
   if (deletedCount === 0) return KEY_NOT_FOUND;
 
   revalidateProject(project.slug);

@@ -19,9 +19,9 @@ if (
 }
 
 const LOCALES = [
-  { code: "de", name: "Deutsch" },
-  { code: "fr", name: "Französisch" },
-  { code: "pl", name: "Polnisch" },
+  { code: "de", name: "German" },
+  { code: "fr", name: "French" },
+  { code: "pl", name: "Polish" },
 ] as const;
 
 // [namespace, key, source, de, fr, pl]: null = missing, "~" prefix = outdated.
@@ -81,7 +81,7 @@ try {
       .values({
         name: "Demo App",
         slug: "demo-app",
-        description: "Seed-Daten für die lokale Entwicklung",
+        description: "Seed data for local development",
         sourceLocale: "en",
       })
       .onConflictDoNothing({ target: projects.slug });

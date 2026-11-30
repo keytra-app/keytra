@@ -5,7 +5,6 @@ const REPO_URL = "https://github.com/keytra-app/keytra/";
 const TTL_MS = 6 * 60 * 60 * 1000;
 // Failures expire sooner, so a short outage or rate limit does not hide updates for hours.
 const ERROR_TTL_MS = 5 * 60 * 1000;
-const MAX_NOTES_LENGTH = 5000;
 
 export type UpdateStatus =
   | { status: "disabled" | "error"; currentVersion: string }
@@ -15,8 +14,6 @@ export type UpdateStatus =
       latestVersion: string;
       updateAvailable: boolean;
       releaseUrl: string;
-      releaseNotes: string;
-      publishedAt: string;
     };
 
 const stripV = (version: string) => version.trim().replace(/^v/i, "");
@@ -67,8 +64,6 @@ async function fetchLatestRelease(currentVersion: string): Promise<UpdateStatus>
       latestVersion: stripV(tag),
       updateAvailable: isNewerVersion(currentVersion, tag),
       releaseUrl: url,
-      releaseNotes: String(release.body ?? "").slice(0, MAX_NOTES_LENGTH),
-      publishedAt: String(release.published_at ?? ""),
     };
   } catch {
     return failed;

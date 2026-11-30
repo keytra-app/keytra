@@ -15,24 +15,24 @@ function changeGroups(preview: ImportSummary, mode: ImportMode, prune: boolean):
   const isSource = mode === "source";
   const groups: ChangeGroup[] = [
     {
-      label: isSource ? "neue Keys" : "neue Übersetzungen",
+      label: isSource ? "new keys" : "new translations",
       count: preview.added,
       tone: "translated",
       keys: preview.keys.added,
     },
     {
       label: isSource
-        ? "geänderte Keys (Übersetzungen werden als veraltet markiert)"
-        : "geänderte Übersetzungen",
+        ? "changed keys (translations are marked as outdated)"
+        : "changed translations",
       count: preview.updated,
       tone: "outdated",
       keys: preview.keys.updated,
     },
-    { label: "unverändert", count: preview.unchanged, keys: [], tone: "neutral" },
+    { label: "unchanged", count: preview.unchanged, keys: [], tone: "neutral" },
   ];
   if (!isSource) {
     groups.push({
-      label: "übersprungen (unbekannter Key oder leerer Wert)",
+      label: "skipped (unknown key or empty value)",
       count: preview.skipped,
       tone: "neutral",
       keys: preview.keys.skipped,
@@ -40,7 +40,7 @@ function changeGroups(preview: ImportSummary, mode: ImportMode, prune: boolean):
   }
   if (prune) {
     groups.push({
-      label: "Keys werden gelöscht",
+      label: "keys will be deleted",
       count: preview.pruned,
       tone: "danger",
       keys: preview.keys.pruned,
@@ -78,7 +78,7 @@ export function ImportPreview({
   return (
     <div className="space-y-4">
       <p className="text-xs text-[#71717A]">
-        Vorschau für <span className="font-mono font-medium text-[#141416]">{localeCode}</span> ·
+        Preview for <span className="font-mono font-medium text-[#141416]">{localeCode}</span> ·
         Namespace{" "}
         <span className="font-mono font-medium break-all text-[#141416]">{namespace}</span>
       </p>
@@ -110,14 +110,14 @@ export function ImportPreview({
             disabled={pending || preview.pruned === 0}
             label={
               <span>
-                Verwaiste Keys in diesem Namespace entfernen (Prune):{" "}
+                Remove orphaned keys in this namespace (prune):{" "}
                 <span className="font-mono font-medium text-[#141416]">{preview.pruned}</span>
               </span>
             }
           />
           {prune && (
             <p className="pl-6 text-[11px] font-medium text-[#B91C1C]">
-              {preview.pruned} Keys samt Übersetzungen werden unwiderruflich gelöscht.
+              {preview.pruned} keys and their translations will be permanently deleted.
             </p>
           )}
         </div>
@@ -127,14 +127,14 @@ export function ImportPreview({
 
       <ModalActions>
         <Button variant="ghost" onClick={onBack} disabled={pending}>
-          Zurück
+          Back
         </Button>
         <Button
           variant={prune ? "danger-solid" : "primary"}
           onClick={onConfirm}
           disabled={pending || changes === 0}
         >
-          {pending ? "Importiere …" : changes === 0 ? "Keine Änderungen" : "Importieren"}
+          {pending ? "Importing…" : changes === 0 ? "No changes" : "Import"}
         </Button>
       </ModalActions>
     </div>
@@ -160,7 +160,7 @@ function KeyList({ keys }: { keys: string[] }) {
         <li key={key}>{key}</li>
       ))}
       {keys.length > MAX_LISTED_KEYS && (
-        <li className="text-[#8E8E98]">… {keys.length - MAX_LISTED_KEYS} weitere</li>
+        <li className="text-[#8E8E98]">… {keys.length - MAX_LISTED_KEYS} more</li>
       )}
     </ul>
   );

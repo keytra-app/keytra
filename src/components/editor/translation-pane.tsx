@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { type RefObject, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   ArrowLeftIcon,
+  ClockIcon,
   CornerDownLeftIcon,
   EditIcon,
   SparklesIcon,
@@ -26,9 +28,9 @@ import { MissingPlaceholderWarning, PlaceholderChips } from "./placeholder-hints
 import { ReferenceLanguages } from "./reference-languages";
 
 const STATUS_BADGE = {
-  translated: <Badge variant="translated">Übersetzt</Badge>,
-  outdated: <Badge variant="outdated">Veraltet</Badge>,
-  untranslated: <Badge variant="untranslated">Fehlend</Badge>,
+  translated: <Badge variant="translated">Translated</Badge>,
+  outdated: <Badge variant="outdated">Outdated</Badge>,
+  untranslated: <Badge variant="untranslated">Missing</Badge>,
 } satisfies Record<EditorTranslationStatus, React.ReactNode>;
 
 export function TranslationPane({
@@ -49,6 +51,8 @@ export function TranslationPane({
   onDescriptionSaved,
   onOpenEditKey,
   onOpenDeleteKey,
+  historyCount,
+  onOpenHistory,
   onBackToListMobile,
   onInlineEditingChange,
 }: {
@@ -72,6 +76,8 @@ export function TranslationPane({
   onDescriptionSaved: (keyId: string, description: string | null) => void;
   onOpenEditKey: (item: EditorKeyItem) => void;
   onOpenDeleteKey: (item: EditorKeyItem) => void;
+  historyCount: number;
+  onOpenHistory: () => void;
   onBackToListMobile: () => void;
   onInlineEditingChange: (editing: boolean) => void;
 }) {
@@ -113,7 +119,7 @@ export function TranslationPane({
           className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#52525B] transition-colors hover:text-[#141416]"
         >
           <ArrowLeftIcon className="h-3.5 w-3.5" />
-          <span>Zur Key-Liste</span>
+          <span>Back to key list</span>
         </button>
       </div>
 
@@ -126,6 +132,8 @@ export function TranslationPane({
           isAdmin={isAdmin}
           onEdit={() => onOpenEditKey(item)}
           onDelete={() => onOpenDeleteKey(item)}
+          historyCount={historyCount}
+          onHistory={onOpenHistory}
         />
 
         {/* Source Card (white, 1px solid #E8E8EC, rounded-xl) with optional inline description */}
@@ -136,9 +144,9 @@ export function TranslationPane({
             </span>
             <CopyButton
               value={item.sourceValue}
-              label="Kopieren"
-              copiedLabel="Kopiert"
-              toastMessage="Quelltext kopiert."
+              label="Copy"
+              copiedLabel="Copied"
+              toastMessage="Source text copied."
               variant="ghost"
               size="xs"
               className="h-6 px-2 text-[11px] text-[#71717A] hover:text-[#141416]"
@@ -151,7 +159,7 @@ export function TranslationPane({
                 {item.sourceValue}
               </p>
             ) : (
-              <p className="text-xs text-[#A1A1AA] italic">(Leerer Quelltext)</p>
+              <p className="text-xs text-[#A1A1AA] italic">(Empty source text)</p>
             )}
           </div>
 
@@ -179,7 +187,7 @@ export function TranslationPane({
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono text-[11px] text-[#8E8E98] tabular-nums">
-                {value.length} Zeichen
+                {value.length} characters
               </span>
               {onAutoTranslate && (
                 <Button
@@ -187,7 +195,7 @@ export function TranslationPane({
                   size="xs"
                   onClick={onAutoTranslate}
                   disabled={translating || !item.sourceValue.trim()}
-                  title="Vorschlag als Entwurf einfügen (⌘⇧T / Ctrl+Shift+T)"
+                  title="Insert suggestion as draft (⌘⇧T / Ctrl+Shift+T)"
                   aria-keyshortcuts="Meta+Shift+T Control+Shift+T"
                 >
                   {translatingThis ? (
@@ -195,14 +203,37 @@ export function TranslationPane({
                   ) : (
                     <SparklesIcon className="h-3.5 w-3.5" />
                   )}
-                  <span>Automatisch übersetzen</span>
+                  <span>Auto-translate</span>
                   <kbd className="hidden rounded border border-[#E8E8EC] bg-[#F4F4F6] px-1 py-0.5 font-mono text-[10px] leading-none text-[#8E8E98] sm:inline">
                     ⌘⇧T
                   </kbd>
                 </Button>
               )}
+              {!onAutoTranslate && isAdmin && (
+                <Link
+                  href="/settings/translation"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#52525B] transition-colors hover:text-[#141416]"
+                >
+                  <SparklesIcon className="h-3.5 w-3.5" />
+                  <span>Set up AI provider</span>
+                </Link>
+              )}
             </div>
           </div>
+
+          {item.suggestion !== null && status !== "translated" && value !== item.suggestion && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CFE0FB] bg-[#F3F8FE] px-3.5 py-2.5">
+              <p className="min-w-0 text-xs text-[#52525B]">
+                <span className="font-medium text-[#1D63D6]">
+                  Same source text already translated:
+                </span>{" "}
+                <span className="break-words text-[#141416]">{item.suggestion}</span>
+              </p>
+              <Button variant="secondary" size="xs" onClick={() => onChangeValue(item.suggestion!)}>
+                Use
+              </Button>
+            </div>
+          )}
 
           <PlaceholderChips
             placeholders={placeholders}
@@ -218,7 +249,7 @@ export function TranslationPane({
               rows={5}
               value={value}
               onChange={(e) => onChangeValue(e.target.value)}
-              placeholder={`Übersetzung für ${activeLocale.name} (${activeLocale.code}) eingeben …`}
+              placeholder={`Enter translation for ${activeLocale.name} (${activeLocale.code})…`}
               className="block min-h-36 w-full resize-y bg-transparent px-4 pt-3.5 pb-2.5 text-[15px] leading-relaxed text-[#141416] outline-none placeholder:text-[#A1A1AA]"
             />
 
@@ -227,12 +258,12 @@ export function TranslationPane({
               <div className="flex shrink-0 items-center gap-2">
                 {isDirty && (
                   <Button variant="ghost" size="sm" onClick={onDiscardDraft}>
-                    Verwerfen
+                    Discard
                   </Button>
                 )}
                 <Button variant="primary" size="sm" onClick={onSave} disabled={!canSave}>
                   <CornerDownLeftIcon className="h-3.5 w-3.5" />
-                  <span>Speichern &amp; weiter</span>
+                  <span>Save &amp; next</span>
                   <kbd className="ml-0.5 hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] leading-none text-white/90 sm:inline">
                     ⌘↵
                   </kbd>
@@ -260,6 +291,8 @@ function KeyHeader({
   isAdmin,
   onEdit,
   onDelete,
+  historyCount,
+  onHistory,
 }: {
   item: EditorKeyItem;
   status: EditorTranslationStatus;
@@ -267,6 +300,8 @@ function KeyHeader({
   isAdmin: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  historyCount: number;
+  onHistory: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -277,9 +312,9 @@ function KeyHeader({
           </code>
           <CopyButton
             value={item.key}
-            label="Kopieren"
-            copiedLabel="Kopiert"
-            toastMessage="Key kopiert."
+            label="Copy"
+            copiedLabel="Copied"
+            toastMessage="Key copied."
             variant="ghost"
             size="xs"
             className="h-6 px-1.5 text-[11px] text-[#8E8E98] hover:text-[#141416]"
@@ -293,44 +328,59 @@ function KeyHeader({
           {STATUS_BADGE[status]}
           {item.translation?.isMachineTranslated && (
             <span
-              title="Maschinell übersetzt, noch nicht von einem Menschen gespeichert"
+              title="Machine translated, not yet saved by a person"
               className="rounded bg-[#EEF2F8] px-1.5 py-0.5 text-[10px] leading-none font-semibold text-[#4A6089]"
             >
-              KI
+              AI
             </span>
           )}
           {isDirty && (
-            <span className="text-[11px] font-medium text-[#8E8E98]">
-              · Ungespeicherte Änderungen
-            </span>
+            <span className="text-[11px] font-medium text-[#8E8E98]">· Unsaved changes</span>
           )}
         </div>
       </div>
 
-      {isAdmin && (
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={onEdit}
-            title="Quelltext oder Beschreibung bearbeiten"
-            className="text-[#71717A] hover:text-[#141416]"
-          >
-            <EditIcon className="h-3.5 w-3.5" />
-            <span>Bearbeiten</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="xs"
-            aria-label="Key löschen"
-            title="Key löschen"
-            onClick={onDelete}
-            className="px-1.5 text-[#8E8E98] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
-          >
-            <TrashIcon className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
+      <div className="flex shrink-0 items-center gap-1">
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={onHistory}
+          title="Show earlier versions of this key"
+          className="text-[#71717A] hover:text-[#141416]"
+        >
+          <ClockIcon className="h-3.5 w-3.5" />
+          <span>History</span>
+          {historyCount > 0 && (
+            <span className="rounded bg-[#F0F0F4] px-1 py-0.5 text-[10px] leading-none font-medium text-[#52525B] tabular-nums">
+              {historyCount}
+            </span>
+          )}
+        </Button>
+        {isAdmin && (
+          <>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={onEdit}
+              title="Edit source text or description"
+              className="text-[#71717A] hover:text-[#141416]"
+            >
+              <EditIcon className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label="Delete key"
+              title="Delete key"
+              onClick={onDelete}
+              className="px-1.5 text-[#8E8E98] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+            >
+              <TrashIcon className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -344,7 +394,7 @@ function LastEdited({ translation }: { translation: EditorTranslation | null }) 
   }, []);
 
   if (!translation) {
-    return <div className="min-w-0 text-[11px] text-[#8E8E98]">Noch nicht übersetzt</div>;
+    return <div className="min-w-0 text-[11px] text-[#8E8E98]">Not translated yet</div>;
   }
 
   return (

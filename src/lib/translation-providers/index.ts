@@ -10,7 +10,7 @@ export * from "./types";
 
 export function createTranslationAdapter(config: ProviderConfig): TranslationProviderAdapter {
   if (config.baseUrl && !/^https?:\/\//i.test(config.baseUrl)) {
-    throw new TranslationProviderError("Base-URL muss mit http:// oder https:// beginnen.");
+    throw new TranslationProviderError("Base URL must start with http:// or https://.");
   }
   switch (config.type) {
     case "openai_compatible":

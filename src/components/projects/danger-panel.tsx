@@ -51,22 +51,21 @@ export function DeleteProjectModal({
     <Modal
       open={open}
       onClose={handleClose}
-      title="Projekt endgültig löschen"
-      description="Diese Aktion kann nicht rückgängig gemacht werden."
+      title="Delete project permanently"
+      description="This action cannot be undone."
     >
       <form onSubmit={handleDelete} className="space-y-4">
         <div className="flex items-start gap-2.5 rounded-xl border border-[#F5C2C2] bg-[#FEF2F2] px-3.5 py-3 text-xs text-[#991B1B]">
           <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
           <span>
-            Löscht <strong className="font-semibold">{projectName}</strong> samt aller
-            Translation-Keys, Übersetzungen, Zielsprachen und API-Keys dauerhaft.
+            Permanently deletes <strong className="font-semibold">{projectName}</strong> including
+            all translation keys, translations, target languages and API keys.
           </span>
         </div>
 
         <div className="space-y-1.5">
           <FieldLabel htmlFor="confirm-project-slug">
-            Tippe <span className="font-mono text-[#141416]">{projectSlug}</span> zur Bestätigung
-            ein
+            Type <span className="font-mono text-[#141416]">{projectSlug}</span> to confirm
           </FieldLabel>
           <Input
             id="confirm-project-slug"
@@ -82,10 +81,10 @@ export function DeleteProjectModal({
 
         <ModalActions>
           <Button variant="ghost" onClick={handleClose} disabled={pending}>
-            Abbrechen
+            Cancel
           </Button>
           <Button type="submit" variant="danger-solid" disabled={!matches || pending}>
-            {pending ? "Lösche …" : "Endgültig löschen"}
+            {pending ? "Deleting…" : "Delete permanently"}
           </Button>
         </ModalActions>
       </form>
@@ -107,10 +106,9 @@ export function DangerPanel({
   return (
     <section className="space-y-4">
       <div className="space-y-0.5">
-        <h2 className="text-sm font-semibold text-[#141416]">Gefahrenzone</h2>
+        <h2 className="text-sm font-semibold text-[#141416]">Danger zone</h2>
         <p className="text-xs text-[#71717A]">
-          Destruktive Aktionen wirken sich sofort auf alle Daten und CI-Integrationen dieses
-          Projekts aus.
+          Destructive actions immediately affect all data and CI integrations of this project.
         </p>
       </div>
 
@@ -118,17 +116,17 @@ export function DangerPanel({
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-sm font-medium text-[#141416]">
             <AlertTriangleIcon className="h-4 w-4 text-[#DC2626]" />
-            <span>Projekt löschen</span>
+            <span>Delete project</span>
           </div>
           <p className="max-w-lg text-xs text-[#52525B]">
-            Löscht <span className="font-medium text-[#141416]">{projectName}</span> samt aller
-            Translation-Keys, Übersetzungen, Zielsprachen und API-Keys dauerhaft.
+            Permanently deletes <span className="font-medium text-[#141416]">{projectName}</span>{" "}
+            including all translation keys, translations, target languages and API keys.
           </p>
         </div>
 
         <Button variant="danger" size="sm" onClick={() => setOpen(true)} className="shrink-0">
           <TrashIcon className="h-3.5 w-3.5" />
-          <span>Projekt löschen</span>
+          <span>Delete project</span>
         </Button>
       </div>
 

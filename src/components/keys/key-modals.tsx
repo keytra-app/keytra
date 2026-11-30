@@ -64,7 +64,7 @@ export function EditKeyModal({
       });
       toast(
         result.sourceChanged
-          ? "Key aktualisiert — bestehende Übersetzungen wurden als veraltet markiert."
+          ? "Key updated. Existing translations were marked as outdated."
           : "Key aktualisiert.",
       );
       onClose();
@@ -75,14 +75,14 @@ export function EditKeyModal({
     <Modal
       open
       onClose={() => !pending && onClose()}
-      title="Key bearbeiten"
+      title="Edit key"
       description={`${item.namespace} · ${item.key}`}
       maxWidth="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="edit-key-source" hint={`Ausgangssprache (${sourceLocale})`}>
-            Quelltext
+          <FieldLabel htmlFor="edit-key-source" hint={`Source text (${sourceLocale})`}>
+            Source text
           </FieldLabel>
           <Textarea
             id="edit-key-source"
@@ -98,22 +98,22 @@ export function EditKeyModal({
           <div className="flex items-start gap-2 rounded-xl border border-[#F4DF9E] bg-[#FEF9E8] px-3 py-2.5 text-xs text-[#9A6300]">
             <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" />
             <span>
-              Eine Änderung des Quelltextes markiert bestehende Übersetzungen dieses Keys in allen
-              Sprachen automatisch als <strong className="font-semibold">veraltet</strong>.
+              Changing the source text automatically marks this key’s existing translations in all
+              languages as <strong className="font-semibold">outdated</strong>.
             </span>
           </div>
         )}
 
         <div className="space-y-1.5">
           <FieldLabel htmlFor="edit-key-desc" hint="Optional">
-            Kontext / Beschreibung
+            Context / description
           </FieldLabel>
           <Textarea
             id="edit-key-desc"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Hinweis für Übersetzer …"
+            placeholder="Note for translators…"
             maxLength={1000}
           />
         </div>
@@ -122,10 +122,10 @@ export function EditKeyModal({
 
         <ModalActions>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
-            Abbrechen
+            Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={pending}>
-            {pending ? "Speichere …" : "Änderungen speichern"}
+            {pending ? "Saving…" : "Save changes"}
           </Button>
         </ModalActions>
       </form>
@@ -158,7 +158,7 @@ export function DeleteKeyModal({
         return;
       }
       onDeleted?.(target.id);
-      toast(`Key „${target.key}“ gelöscht.`);
+      toast(`Key “${target.key}” deleted.`);
       onClose();
     });
   }
@@ -168,14 +168,14 @@ export function DeleteKeyModal({
       open={Boolean(item)}
       onClose={onClose}
       onConfirm={handleConfirm}
-      title="Key löschen"
+      title="Delete key"
       description={
         item
-          ? `Der Key „${item.key}“ (${item.namespace}) und alle zugehörigen Übersetzungen in allen Sprachen werden unwiderruflich gelöscht.`
+          ? `The key “${item.key}” (${item.namespace}) and its translations in all languages will be permanently deleted.`
           : undefined
       }
-      confirmLabel="Unwiderruflich löschen"
-      pendingLabel="Lösche …"
+      confirmLabel="Delete permanently"
+      pendingLabel="Deleting…"
       pending={pending}
     />
   );

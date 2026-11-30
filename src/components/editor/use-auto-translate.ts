@@ -43,14 +43,14 @@ export function useAutoTranslate({
         });
         const data: { value?: string; error?: string } = await res.json();
         if (!res.ok || typeof data.value !== "string") {
-          toast(data.error ?? "Übersetzung fehlgeschlagen.", "error");
+          toast(data.error ?? "Translation failed.", "error");
         } else if (draftsRef.current[item.id] !== draftBefore) {
-          toast("Vorschlag verworfen: Der Text wurde inzwischen bearbeitet.", "info");
+          toast("Suggestion discarded: the text was edited in the meantime.", "info");
         } else {
           setDraft(item.id, data.value);
         }
       } catch {
-        toast("Übersetzung fehlgeschlagen. Bitte erneut versuchen.", "error");
+        toast("Translation failed. Please try again.", "error");
       } finally {
         busyRef.current = false;
         setTranslatingId(null);

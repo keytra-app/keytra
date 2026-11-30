@@ -11,14 +11,14 @@ export async function POST(request: Request) {
   const { context, body } = prepared;
 
   const { keyId } = body;
-  if (typeof keyId !== "string" || !UUID_RE.test(keyId)) return apiError(400, "Ungültige ID.");
+  if (typeof keyId !== "string" || !UUID_RE.test(keyId)) return apiError(400, "Invalid ID.");
   const [key] = await loadKeys(context, [keyId]);
-  if (!key) return apiError(404, "Key nicht gefunden.");
+  if (!key) return apiError(404, "Key not found.");
 
   try {
     const value = (await translateKeys(context, [key], request.signal)).get(entryId(key));
     if (value === undefined) {
-      return apiError(422, "Keine gültige Übersetzung erhalten (Platzhalter fehlen?).");
+      return apiError(422, "No valid translation received (missing placeholders?).");
     }
     return Response.json({ value });
   } catch (error) {

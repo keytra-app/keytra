@@ -45,8 +45,8 @@ export function AutoTranslateMenu({
   }, [open]);
 
   const options = [
-    { mode: "missing" as const, label: "Fehlende übersetzen", count: missing },
-    { mode: "outdated" as const, label: "Veraltete übersetzen", count: outdated },
+    { mode: "missing" as const, label: "Translate missing", count: missing },
+    { mode: "outdated" as const, label: "Translate outdated", count: outdated },
   ];
 
   return (
@@ -56,7 +56,7 @@ export function AutoTranslateMenu({
         size={size}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Automatisch übersetzen"
+        aria-label="Auto-translate"
         disabled={missing + outdated === 0}
         onClick={(e) => {
           if (open) return setPosition(null);
@@ -65,7 +65,7 @@ export function AutoTranslateMenu({
         }}
       >
         <SparklesIcon className="h-3.5 w-3.5 text-[#52525B]" />
-        <span className="hidden whitespace-nowrap lg:inline">Automatisch übersetzen</span>
+        <span className="hidden whitespace-nowrap lg:inline">Auto-translate</span>
         <ChevronDownIcon className="h-3 w-3 text-[#8E8E98]" />
       </Button>
 

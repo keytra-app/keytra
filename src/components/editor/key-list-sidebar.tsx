@@ -7,10 +7,11 @@ import { KeyListRow } from "./key-list-row";
 import { ALL_NAMESPACES, type Drafts, type KeyFilter } from "./key-status";
 
 const FILTER_TABS: readonly { id: KeyFilter; label: string }[] = [
-  { id: "all", label: "Alle" },
-  { id: "untranslated", label: "Fehlend" },
-  { id: "outdated", label: "Veraltet" },
-  { id: "translated", label: "Fertig" },
+  { id: "all", label: "All" },
+  { id: "untranslated", label: "Missing" },
+  { id: "outdated", label: "Outdated" },
+  { id: "translated", label: "Done" },
+  { id: "machine", label: "AI" },
 ];
 
 export function KeyListSidebar({
@@ -78,11 +79,11 @@ export function KeyListSidebar({
       <div className="min-h-0 flex-1 divide-y divide-[#F0F0F4] overflow-y-auto">
         {items.length === 0 ? (
           <div className="px-4 py-12 text-center">
-            <p className="text-xs font-medium text-[#52525B]">Keine passenden Keys</p>
+            <p className="text-xs font-medium text-[#52525B]">No matching keys</p>
             <p className="mt-1 text-[11px] text-[#8E8E98]">
               {searchQuery
-                ? "Passe Suchbegriff oder Filter an."
-                : "In diesem Filter gibt es aktuell keine Keys."}
+                ? "Adjust your search or filter."
+                : "There are no keys in this filter right now."}
             </p>
           </div>
         ) : (
@@ -118,7 +119,7 @@ function FilterTabs({
   return (
     <div
       role="tablist"
-      aria-label="Statusfilter"
+      aria-label="Status filter"
       className="flex items-center justify-between gap-1 overflow-x-auto"
     >
       {FILTER_TABS.map((tab) => {
@@ -180,15 +181,15 @@ function SearchField({
             onSubmit();
           }
         }}
-        placeholder="Key, Quelle oder Übersetzung suchen …"
-        aria-label="Keys durchsuchen"
+        placeholder="Search key, source or translation…"
+        aria-label="Search keys"
         className="h-8.5 w-full rounded-lg border border-[#E4E4EA] bg-[#FAFAFC] pr-11 pl-8 text-xs text-[#141416] outline-none transition-[border-color,background-color,box-shadow] placeholder:text-[#8E8E98] focus:border-[#141416] focus:bg-white focus:ring-2 focus:ring-[#141416]/8"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
-          aria-label="Suche leeren"
+          aria-label="Clear search"
           className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-[#8E8E98] transition-colors hover:bg-[#EAEAEF] hover:text-[#141416]"
         >
           <XIcon className="h-3.5 w-3.5" />
@@ -216,12 +217,12 @@ function NamespacePicker({
   return (
     <div className="relative">
       <select
-        aria-label="Namespace filtern"
+        aria-label="Filter namespace"
         value={selected}
         onChange={(e) => onChange(e.target.value)}
         className="h-8 w-full cursor-pointer appearance-none rounded-lg border border-[#E4E4EA] bg-white pr-7 pl-2.5 font-mono text-[11px] text-[#52525B] outline-none transition-[border-color,box-shadow] hover:border-[#D4D4DC] focus:border-[#141416] focus:ring-2 focus:ring-[#141416]/8"
       >
-        <option value={ALL_NAMESPACES}>Alle Namespaces ({namespaces.length})</option>
+        <option value={ALL_NAMESPACES}>All namespaces ({namespaces.length})</option>
         {namespaces.map((ns) => (
           <option key={ns} value={ns}>
             {ns}

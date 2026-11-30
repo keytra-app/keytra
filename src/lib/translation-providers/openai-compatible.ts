@@ -31,7 +31,8 @@ export function createOpenAiCompatibleAdapter(config: ProviderConfig): Translati
           options.signal,
         )) as ChatCompletion;
         const content = data.choices?.[0]?.message?.content;
-        if (typeof content !== "string") throw new TranslationProviderError("Leere Modellantwort.");
+        if (typeof content !== "string")
+          throw new TranslationProviderError("Empty model response.");
         return content;
       }),
   };

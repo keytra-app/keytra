@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, users } from "@/db/schema";
 import type { Role } from "@/lib/auth/session";
+import { avatarUrl } from "@/lib/avatars";
 
 export type UserListRow = {
   id: string;
@@ -9,12 +10,14 @@ export type UserListRow = {
   email: string;
   role: Role;
   createdAt: string;
+  avatarUrl: string | null;
 };
 
 export type OpenInviteRow = {
   id: string;
   role: Role;
   creatorName: string;
+  creatorAvatarUrl: string | null;
   createdAt: string;
   expiresAt: string;
 };
@@ -31,6 +34,7 @@ export async function getUsersAndOpenInvites(): Promise<{
         email: users.email,
         role: users.role,
         createdAt: users.createdAt,
+        avatarUpdatedAt: users.avatarUpdatedAt,
       })
       .from(users)
       .orderBy(asc(users.createdAt)),
@@ -39,6 +43,8 @@ export async function getUsersAndOpenInvites(): Promise<{
         id: invites.id,
         role: invites.role,
         creatorName: users.name,
+        creatorId: users.id,
+        creatorAvatarUpdatedAt: users.avatarUpdatedAt,
         createdAt: invites.createdAt,
         expiresAt: invites.expiresAt,
       })
@@ -49,14 +55,25 @@ export async function getUsersAndOpenInvites(): Promise<{
   ]);
 
   return {
-    users: userRows.map((u) => ({
+    users: userRows.map(({ avatarUpdatedAt, ...u }) => ({
       ...u,
       createdAt: u.createdAt.toISOString(),
+      avatarUrl: avatarUrl("user", u.id, avatarUpdatedAt),
     })),
-    invites: inviteRows.map((inv) => ({
+    invites: inviteRows.map(({ creatorId, creatorAvatarUpdatedAt, ...inv }) => ({
       ...inv,
+      creatorAvatarUrl: avatarUrl("user", creatorId, creatorAvatarUpdatedAt),
       createdAt: inv.createdAt.toISOString(),
       expiresAt: inv.expiresAt.toISOString(),
     })),
   };
+}
+
+export async function getUserAvatarUrl(userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ avatarUpdatedAt: users.avatarUpdatedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return avatarUrl("user", userId, row?.avatarUpdatedAt ?? null);
 }

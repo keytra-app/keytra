@@ -3,6 +3,8 @@ import { apiError, enumParam, namespaceParam, unauthorized } from "@/lib/api/htt
 import { findExportLocale } from "@/lib/i18n/export";
 import { flattenJson, InvalidJsonError } from "@/lib/i18n/json";
 import { importTargetTranslations, syncSourceKeys } from "@/lib/i18n/sync";
+import { apiKeyActor, type RevisionMeta } from "@/lib/revisions";
+import { translateMissingAfterPush } from "@/lib/translation/translate";
 
 // Same order of magnitude as the UI import limit (5 MB file).
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -23,6 +25,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects
   const localeId = locale?.id ?? null;
   if (localeId && prune === "true")
     return apiError(400, "prune only applies to the source locale.");
+  const translate = enumParam(url, "translate", ["none", "missing"]);
+  if (!translate) return apiError(400, 'translate must be "none" or "missing".');
+  if (localeId && translate === "missing") {
+    return apiError(400, "translate only applies to the source locale.");
+  }
 
   // Checked before parsing; chunked bodies without a length are capped by the parse below.
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
@@ -36,6 +43,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects
     return apiError(400, "Body must be valid JSON.");
   }
 
+  const meta: RevisionMeta = { source: "api", actor: apiKeyActor(project.apiKeyName) };
   let entries: Record<string, string>;
   try {
     entries = flattenJson(body);
@@ -51,6 +59,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects
       namespace,
       entries,
       onlyMissing: true,
+      meta,
     });
     return Response.json({ added, updated, unchanged, skipped, pruned: 0 });
   }
@@ -64,6 +73,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/projects
     namespace,
     entries,
     prune: prune === "true",
+    meta,
   });
-  return Response.json({ added, updated, unchanged, pruned });
+  const translated =
+    translate === "missing"
+      ? await translateMissingAfterPush(project, namespace, request.signal)
+      : undefined;
+  return Response.json({ added, updated, unchanged, pruned, ...(translated && { translated }) });
 }

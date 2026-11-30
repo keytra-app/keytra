@@ -1,10 +1,11 @@
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { CheckIcon, KeyIcon, PlusIcon } from "@/components/ui/icons";
 import type { KeyFilter } from "./key-status";
 
 const FILTER_DONE_TITLE: Partial<Record<KeyFilter, string>> = {
-  untranslated: "Alle Keys sind übersetzt",
-  outdated: "Keine veralteten Keys",
+  untranslated: "All keys are translated",
+  outdated: "No outdated keys",
 };
 
 /** Shown in the editor pane when no key is selected. */
@@ -13,6 +14,9 @@ export function EditorEmptyState({
   isAdmin,
   filter,
   isFiltered,
+  localeDone = false,
+  nextLocaleHref,
+  nextLocaleName,
   onCreateKey,
   onResetFilters,
 }: {
@@ -20,10 +24,15 @@ export function EditorEmptyState({
   isAdmin: boolean;
   filter: KeyFilter;
   isFiltered: boolean;
+  /** Every key of the active locale is translated. */
+  localeDone?: boolean;
+  /** Next locale with open keys, if any. */
+  nextLocaleHref?: string;
+  nextLocaleName?: string;
   onCreateKey: () => void;
   onResetFilters: () => void;
 }) {
-  const isAllDone = hasKeys && (filter === "untranslated" || filter === "outdated");
+  const isAllDone = hasKeys && (localeDone || filter === "untranslated" || filter === "outdated");
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
@@ -41,34 +50,44 @@ export function EditorEmptyState({
         <>
           <div className="space-y-1">
             <p className="text-sm font-semibold text-[#141416]">
-              {FILTER_DONE_TITLE[filter] ?? "Kein Key ausgewählt"}
+              {localeDone
+                ? "All keys are translated"
+                : (FILTER_DONE_TITLE[filter] ?? "No key selected")}
             </p>
             <p className="max-w-xs text-xs text-[#71717A]">
               {isFiltered
-                ? "Wechsle den Filter oder leere die Suche, um weitere Keys anzuzeigen."
-                : "Wähle links einen Key aus der Liste aus."}
+                ? "Change the filter or clear the search to show more keys."
+                : "Select a key from the list."}
             </p>
           </div>
+          {nextLocaleHref && (
+            <Link
+              href={nextLocaleHref}
+              className={buttonClasses({ variant: "primary", size: "sm" })}
+            >
+              Continue to {nextLocaleName}
+            </Link>
+          )}
           {isFiltered && (
             <Button variant="secondary" size="xs" onClick={onResetFilters}>
-              Filter zurücksetzen
+              Reset filters
             </Button>
           )}
         </>
       ) : (
         <>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-[#141416]">Noch keine Keys im Projekt</p>
+            <p className="text-sm font-semibold text-[#141416]">No keys in this project yet</p>
             <p className="max-w-sm text-xs text-[#71717A]">
               {isAdmin
-                ? "Lege deinen ersten Key direkt hier an oder pushe deine Source-Datei über die API."
-                : "Ein Administrator hat noch keine Übersetzungs-Keys angelegt."}
+                ? "Add your first key here or push your source file through the API."
+                : "An administrator hasn’t added any translation keys yet."}
             </p>
           </div>
           {isAdmin && (
             <Button variant="primary" size="sm" className="mt-1" onClick={onCreateKey}>
               <PlusIcon className="h-3.5 w-3.5" />
-              <span>Ersten Key hinzufügen</span>
+              <span>Add first key</span>
             </Button>
           )}
         </>

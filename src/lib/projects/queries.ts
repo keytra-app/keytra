@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, max, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, inArray, max, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
@@ -18,6 +18,7 @@ import {
   requireProjectAccess,
   type TranslatorAccess,
 } from "@/lib/auth/session";
+import { avatarUrl } from "@/lib/avatars";
 import type { SourceKey } from "@/lib/editor/queries";
 import { listProviderOptions, type ProviderOption } from "@/lib/translation/providers";
 import {
@@ -37,6 +38,8 @@ export type DashboardProject = {
   totalKeys: number;
   namespaces: string[];
   locales: LocaleProgress[];
+  avatarUrl: string | null;
+  avatarColor: string | null;
   /** Latest key or translation change, else project creation (ISO). */
   updatedAt: string;
 };
@@ -81,6 +84,9 @@ export type ProjectDetail = {
     sourceLocale: string;
     translatorAccess: TranslatorAccess;
     translationContext: string | null;
+    webhookUrl: string | null;
+    avatarUrl: string | null;
+    avatarColor: string | null;
   };
   /** Empty hides all translation UI. */
   providers: ProviderOption[];
@@ -91,9 +97,13 @@ export type ProjectDetail = {
   adminData: ProjectAdminData | null;
 };
 
+// The list never needs the avatar bytes (up to ~170 KB base64 per project).
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- omitted on purpose
+const { avatarData, ...listColumns } = getTableColumns(projects);
+
 async function listAccessibleProjects(user: CurrentUser) {
   if (user.role === "admin") {
-    return db.select().from(projects).orderBy(projects.name);
+    return db.select(listColumns).from(projects).orderBy(projects.name);
   }
 
   const memberships = await db
@@ -104,7 +114,7 @@ async function listAccessibleProjects(user: CurrentUser) {
   const openToAll = eq(projects.translatorAccess, "all");
 
   return db
-    .select()
+    .select(listColumns)
     .from(projects)
     .where(
       memberProjectIds.length > 0
@@ -169,6 +179,8 @@ export const getAccessibleProjects = cache(
         totalKeys,
         namespaces: namespaceCounts.map((row) => row.namespace),
         locales,
+        avatarUrl: avatarUrl("project", project.id, project.avatarUpdatedAt),
+        avatarColor: project.avatarColor,
         updatedAt: new Date(updatedAt).toISOString(),
       };
     });
@@ -312,6 +324,9 @@ export async function getProjectDetailBySlug(
         sourceLocale: project.sourceLocale,
         translatorAccess: project.translatorAccess,
         translationContext: user.role === "admin" ? project.translationContext : null,
+        webhookUrl: user.role === "admin" ? project.webhookUrl : null,
+        avatarUrl: avatarUrl("project", project.id, project.avatarUpdatedAt),
+        avatarColor: project.avatarColor,
       },
       providers,
       totalKeys: progress.totalKeys,

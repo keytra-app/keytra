@@ -11,7 +11,8 @@ export async function GET(
   if (!project) return unauthorized();
 
   const url = new URL(request.url);
-  const namespace = namespaceParam(url);
+  const all = url.searchParams.get("namespace") === "*";
+  const namespace = all ? "*" : namespaceParam(url);
   if (!namespace) return apiError(400, "Invalid namespace.");
   const format = enumParam(url, "format", ["nested", "flat"]);
   if (!format) return apiError(400, 'format must be "nested" or "flat".');
@@ -21,6 +22,15 @@ export async function GET(
   const locale = await findExportLocale(project, code);
   if (!locale) return apiError(404, "Unknown locale.");
 
+  if (all) {
+    // One object per namespace: { common: {...}, auth: {...} }.
+    const byNamespace = Map.groupBy(await getExportRows(project.id, locale.id), (r) => r.namespace);
+    return Response.json(
+      Object.fromEntries(
+        [...byNamespace].map(([ns, rows]) => [ns, buildExportObject(rows, { format, fallback })]),
+      ),
+    );
+  }
   const rows = await getExportRows(project.id, locale.id, namespace);
   return Response.json(buildExportObject(rows, { format, fallback }));
 }

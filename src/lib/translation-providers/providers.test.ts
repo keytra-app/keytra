@@ -88,6 +88,6 @@ describe("adapters", () => {
         model: null,
         apiKey: null,
       }),
-    ).toThrow(/Base-URL/);
+    ).toThrow(/Base URL/);
   });
 });

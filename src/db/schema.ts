@@ -1,7 +1,9 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  bigserial,
   boolean,
   index,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -32,6 +34,10 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(),
   role: userRole("role").notNull().default("translator"),
+  // Base64 PNG/WebP, validated by @/lib/avatars; kept in Postgres so no extra volume is needed.
+  avatarData: text("avatar_data"),
+  avatarMime: text("avatar_mime"),
+  avatarUpdatedAt: timestamptz("avatar_updated_at"),
   createdAt: createdAt(),
 });
 
@@ -65,6 +71,22 @@ export const invites = pgTable(
   (t) => [index("invites_created_by_idx").on(t.createdBy)],
 );
 
+// Admin-issued, single-use password reset links (no SMTP). Same token scheme as invites.
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamptz("expires_at").notNull(),
+    usedAt: timestamptz("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("password_resets_user_id_idx").on(t.userId)],
+);
+
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -74,6 +96,13 @@ export const projects = pgTable("projects", {
   translatorAccess: translatorAccess("translator_access").notNull().default("all"),
   // Project-wide tone/context for LLM translation, e.g. "Informal German du, keep brand names".
   translationContext: text("translation_context"),
+  // Optional: POSTed (debounced) after translations change, e.g. to trigger a CI pull.
+  webhookUrl: text("webhook_url"),
+  avatarData: text("avatar_data"),
+  avatarMime: text("avatar_mime"),
+  // Preset key from AVATAR_COLORS for the monogram fallback.
+  avatarColor: text("avatar_color"),
+  avatarUpdatedAt: timestamptz("avatar_updated_at"),
   createdAt: createdAt(),
 });
 
@@ -198,11 +227,72 @@ export const translationProviders = pgTable(
   ],
 );
 
+export const revisionEntity = pgEnum("revision_entity", ["key", "translation"]);
+export const revisionAction = pgEnum("revision_action", ["create", "update", "delete", "restore"]);
+export const revisionSource = pgEnum("revision_source", [
+  "editor",
+  "import",
+  "api",
+  "ai",
+  "bulk",
+  "rollback",
+]);
+
+export type KeyState = { sourceText: string; description: string | null };
+export type TranslationState = {
+  value: string;
+  status: (typeof translationStatus.enumValues)[number];
+  isMachineTranslated: boolean;
+};
+export type RevisionState = KeyState | TranslationState;
+
+// Append-only change log, kept forever. Rows are identified by namespace/keyName/locale, so they
+// outlive deleted keys; `id` is the order of writes, which are serialized per project.
+export const revisions = pgTable(
+  "revisions",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id").notNull(),
+    entityType: revisionEntity("entity_type").notNull(),
+    // No FK: must survive the key's deletion so a rollback can restore it under the same id.
+    keyId: uuid("key_id"),
+    namespace: text("namespace").notNull(),
+    keyName: text("key_name").notNull(),
+    // Locale code; null for source key changes.
+    locale: text("locale"),
+    action: revisionAction("action").notNull(),
+    beforeState: jsonb("before_state").$type<RevisionState>(),
+    afterState: jsonb("after_state").$type<RevisionState>(),
+    source: revisionSource("source").notNull(),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    actorLabel: text("actor_label").notNull(),
+    // Millisecond precision so JS Dates round-trip exactly; clock_timestamp() keeps the
+    // write order inside long transactions (now() would be the transaction start).
+    createdAt: timestamp("created_at", { withTimezone: true, precision: 3 })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    index("revisions_project_created_idx").on(t.projectId, t.createdAt.desc()),
+    index("revisions_project_key_created_idx").on(
+      t.projectId,
+      t.namespace,
+      t.keyName,
+      t.createdAt.desc(),
+    ),
+    index("revisions_batch_idx").on(t.batchId),
+  ],
+);
+
 // Relations (for db.query.* relational queries)
 
 export const usersRelations = relations(users, ({ many }) => ({
   sessions: many(sessions),
   invites: many(invites),
+  passwordResets: many(passwordResets),
   memberships: many(projectMembers),
   translations: many(translations),
 }));
@@ -213,6 +303,10 @@ export const sessionsRelations = relations(sessions, ({ one }) => ({
 
 export const invitesRelations = relations(invites, ({ one }) => ({
   creator: one(users, { fields: [invites.createdBy], references: [users.id] }),
+}));
+
+export const passwordResetsRelations = relations(passwordResets, ({ one }) => ({
+  user: one(users, { fields: [passwordResets.userId], references: [users.id] }),
 }));
 
 export const projectsRelations = relations(projects, ({ many }) => ({

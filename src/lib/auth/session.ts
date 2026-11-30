@@ -1,10 +1,18 @@
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, isNull, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { db } from "@/db";
-import { projectMembers, projects, sessions, translatorAccess, users } from "@/db/schema";
+import {
+  invites,
+  passwordResets,
+  projectMembers,
+  projects,
+  sessions,
+  translatorAccess,
+  users,
+} from "@/db/schema";
 import { generateToken, hashPassword, sha256 } from "./crypto";
 
 export const SESSION_COOKIE = "keytra_session";
@@ -50,10 +58,11 @@ export const hasAnyUsers = cache(async (): Promise<boolean> => {
 export async function createSession(userId: string): Promise<void> {
   const token = generateToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  // Opportunistic cleanup of this user's expired sessions.
-  await db
-    .delete(sessions)
-    .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())));
+  // Opportunistic cleanup of expired sessions, unused expired invites and reset links.
+  const now = new Date();
+  await db.delete(sessions).where(lt(sessions.expiresAt, now));
+  await db.delete(invites).where(and(isNull(invites.usedAt), lt(invites.expiresAt, now)));
+  await db.delete(passwordResets).where(lt(passwordResets.expiresAt, now));
   await db.insert(sessions).values({ id: sha256(token), userId, expiresAt });
 
   (await cookies()).set(SESSION_COOKIE, token, {

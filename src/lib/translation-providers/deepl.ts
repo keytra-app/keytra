@@ -51,7 +51,7 @@ export const restorePlaceholders = (text: string) =>
 type DeeplResponse = { translations?: { text?: string }[] };
 
 export function createDeeplAdapter(config: ProviderConfig): TranslationProviderAdapter {
-  if (!config.apiKey) throw new TranslationProviderError("DeepL benötigt einen API-Key.");
+  if (!config.apiKey) throw new TranslationProviderError("DeepL requires an API key.");
   // Free-plan keys end in ":fx".
   const base = config.baseUrl || (config.apiKey.endsWith(":fx") ? DEEPL_FREE_URL : DEEPL_PRO_URL);
   const url = `${trimSlash(base)}/v2/translate`;
@@ -84,7 +84,7 @@ export function createDeeplAdapter(config: ProviderConfig): TranslationProviderA
 
         const translations = data.translations ?? [];
         if (translations.length !== part.length) {
-          throw new TranslationProviderError("DeepL lieferte eine unerwartete Anzahl an Texten.");
+          throw new TranslationProviderError("DeepL returned an unexpected number of texts.");
         }
         part.forEach((entry, i) => {
           const raw = translations[i]?.text;

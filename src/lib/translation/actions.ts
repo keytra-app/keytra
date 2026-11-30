@@ -39,7 +39,7 @@ export type ProviderInput = {
 };
 
 const SETTINGS_PATH = "/settings/translation";
-const NOT_FOUND = { ok: false, error: "Provider nicht gefunden." } as const;
+const NOT_FOUND = { ok: false, error: "Provider not found." } as const;
 
 type Resolved =
   | { error: string }
@@ -57,19 +57,19 @@ type Resolved =
 /** Validates untrusted input and decides which API key applies to it. */
 async function resolveInput(input: ProviderInput): Promise<Resolved> {
   const { type } = input;
-  if (!translationProviderType.enumValues.includes(type)) return { error: "Ungültiger Typ." };
+  if (!translationProviderType.enumValues.includes(type)) return { error: "Invalid type." };
   if ([input.baseUrl, input.model, input.apiKey].some((v) => typeof v !== "string")) {
-    return { error: "Ungültige Eingabe." };
+    return { error: "Invalid input." };
   }
   const baseUrl = input.baseUrl.trim() || null;
   const model = input.model.trim() || null;
   const newKey = input.apiKey.trim() || null;
   if (baseUrl && (baseUrl.length > 500 || !/^https?:\/\/[^\s\0]+$/i.test(baseUrl))) {
-    return { error: "Base-URL muss mit http:// oder https:// beginnen." };
+    return { error: "Base URL must start with http:// or https://." };
   }
-  if ((model?.length ?? 0) > 200 || model?.includes("\0")) return { error: "Ungültiges Modell." };
+  if ((model?.length ?? 0) > 200 || model?.includes("\0")) return { error: "Invalid model." };
   if ((newKey?.length ?? 0) > 500 || newKey?.includes("\0")) {
-    return { error: "Ungültiger API-Key." };
+    return { error: "Invalid API key." };
   }
 
   let storedKey: string | null = null;
@@ -87,13 +87,13 @@ async function resolveInput(input: ProviderInput): Promise<Resolved> {
     if (!newKey && existing.encryptedApiKey) {
       // A stored key must never be sent to an endpoint it wasn't entered for.
       if (existing.type !== type || existing.baseUrl !== baseUrl) {
-        return { error: "Typ oder Base-URL geändert: Bitte den API-Key erneut eingeben." };
+        return { error: "Type or base URL changed: enter the API key again." };
       }
       storedKey = existing.encryptedApiKey;
     }
   }
   if (type !== "openai_compatible" && !newKey && !storedKey) {
-    return { error: "Dieser Provider benötigt einen API-Key." };
+    return { error: "This provider requires an API key." };
   }
   return { type, baseUrl, model, newKey, storedKey };
 }
@@ -103,7 +103,7 @@ export async function saveProviderAction(input: ProviderInput): Promise<ActionRe
 
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 100 || name.includes("\0")) {
-    return { ok: false, error: "Name muss zwischen 1 und 100 Zeichen lang sein." };
+    return { ok: false, error: "Name must be between 1 and 100 characters." };
   }
   const resolved = await resolveInput(input);
   if (resolved.error !== undefined) return { ok: false, error: resolved.error };
@@ -157,7 +157,7 @@ export async function testProviderAction(
     });
     const sample = result.get(entryId(entry));
     if (!sample) {
-      return { ok: false, error: "Antwort ohne gültige Übersetzung (Platzhalter fehlt?)." };
+      return { ok: false, error: "Response without a valid translation (missing placeholder?)." };
     }
     return { ok: true, latencyMs: Date.now() - started, sample };
   } catch (error) {
@@ -242,7 +242,7 @@ export async function getTranslatableKeyIdsAction(input: {
     (keyIds && (!Array.isArray(keyIds) || keyIds.length > 10_000)) ||
     !ids.every((id) => typeof id === "string" && UUID_RE.test(id))
   ) {
-    return { ok: false, error: "Ungültige Anfrage." };
+    return { ok: false, error: "Invalid request." };
   }
   await requireProjectAccess(projectId);
 

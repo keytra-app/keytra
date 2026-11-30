@@ -26,8 +26,8 @@ export function ExportModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Exportieren"
-      description="Übersetzungen als JSON oder ZIP herunterladen."
+      title="Export"
+      description="Download translations as JSON or ZIP."
     >
       <ExportForm {...props} />
     </Modal>
@@ -40,7 +40,7 @@ export function ExportModalButton(props: Props) {
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         <DownloadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-        <span>Exportieren</span>
+        <span>Export</span>
       </Button>
       <ExportModal open={open} onClose={() => setOpen(false)} {...props} />
     </>
@@ -58,7 +58,7 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
     `/api/projects/${projectSlug}/export?${new URLSearchParams({ ...params, format, fallback })}`;
 
   const languages = [
-    { code: sourceLocale, name: "Ausgangssprache" },
+    { code: sourceLocale, name: "Source language" },
     ...locales.map(({ code, name }) => ({ code, name })),
   ];
 
@@ -70,8 +70,8 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
           value={format}
           onChange={setFormat}
           options={[
-            { value: "nested", label: "Verschachtelt" },
-            { value: "flat", label: "Flach" },
+            { value: "nested", label: "Nested" },
+            { value: "flat", label: "Flat" },
           ]}
         />
         <Segmented
@@ -79,14 +79,14 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
           value={fallback}
           onChange={setFallback}
           options={[
-            { value: "source", label: "Quelltext" },
-            { value: "empty", label: "Leer" },
+            { value: "source", label: "Source text" },
+            { value: "empty", label: "Empty" },
           ]}
         />
       </div>
 
       <div className="space-y-1.5">
-        <FieldLabel htmlFor="export-namespace" hint="Für Einzel-Downloads">
+        <FieldLabel htmlFor="export-namespace" hint="For single downloads">
           Namespace
         </FieldLabel>
         <Select
@@ -131,7 +131,7 @@ function ExportForm({ projectSlug, sourceLocale, locales, namespaces }: Props) {
       <div className="flex justify-end border-t border-[#ECECF0] pt-4">
         <a href={href({ all: "true" })} download className={buttonClasses({ variant: "primary" })}>
           <DownloadIcon className="h-3.5 w-3.5" />
-          <span>Alle als .zip laden</span>
+          <span>Download all as .zip</span>
         </a>
       </div>
     </div>

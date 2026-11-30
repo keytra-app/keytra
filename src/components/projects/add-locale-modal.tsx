@@ -46,7 +46,7 @@ export function AddLocaleModal({
         setError(result.error);
         return;
       }
-      toast(`Sprache „${result.code}“ hinzugefügt.`);
+      toast(`Language “${result.code}” added.`);
       onClose();
       router.refresh();
     });
@@ -56,12 +56,12 @@ export function AddLocaleModal({
     <Modal
       open
       onClose={() => !pending && onClose()}
-      title="Sprache hinzufügen"
-      description="Wähle einen ISO-Sprachcode oder gib einen eigenen BCP-47-Code ein."
+      title="Add language"
+      description="Pick an ISO language code or enter your own BCP-47 code."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="add-locale-select">Sprache</FieldLabel>
+          <FieldLabel htmlFor="add-locale-select">Language</FieldLabel>
           <Select
             id="add-locale-select"
             mono
@@ -73,7 +73,7 @@ export function AddLocaleModal({
                 {loc.code} — {loc.name}
               </option>
             ))}
-            <option value={CUSTOM_CODE}>Eigener Code …</option>
+            <option value={CUSTOM_CODE}>Custom code…</option>
           </Select>
         </div>
 
@@ -94,7 +94,7 @@ export function AddLocaleModal({
             </div>
             <div className="space-y-1.5">
               <FieldLabel htmlFor="custom-locale-name" hint="Optional">
-                Anzeigename
+                Display name
               </FieldLabel>
               <Input
                 id="custom-locale-name"
@@ -111,10 +111,10 @@ export function AddLocaleModal({
 
         <ModalActions>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
-            Abbrechen
+            Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={pending}>
-            {pending ? "Speichere …" : "Hinzufügen"}
+            {pending ? "Saving…" : "Add"}
           </Button>
         </ModalActions>
       </form>

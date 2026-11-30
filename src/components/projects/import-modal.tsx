@@ -20,7 +20,7 @@ import { type ImportMode, ImportPreview } from "./import-preview";
 // Must stay below `serverActions.bodySizeLimit` in next.config.ts.
 const MAX_BYTES = 5 * 1024 * 1024;
 const NEW_NAMESPACE = "__new__";
-const REQUEST_FAILED = "Anfrage fehlgeschlagen. Bitte erneut versuchen.";
+const REQUEST_FAILED = "Request failed. Please try again.";
 
 type Props = {
   projectId: string;
@@ -43,7 +43,7 @@ export function ImportModal({
   };
 
   return (
-    <Modal open={open} onClose={close} title="JSON importieren" maxWidth="max-w-lg">
+    <Modal open={open} onClose={close} title="Import JSON" maxWidth="max-w-lg">
       <ImportForm
         {...props}
         pending={pending}
@@ -61,7 +61,7 @@ export function ImportModalButton(props: Props) {
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         <UploadIcon className="h-3.5 w-3.5 text-[#52525B]" />
-        <span>Importieren</span>
+        <span>Import</span>
       </Button>
       <ImportModal open={open} onClose={() => setOpen(false)} {...props} />
     </>
@@ -128,9 +128,9 @@ function ImportForm({
   function handlePreview(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (new Blob([json]).size > MAX_BYTES) return setError("Das JSON ist größer als 5 MB.");
+    if (new Blob([json]).size > MAX_BYTES) return setError("The JSON is larger than 5 MB.");
     const syntaxError = jsonSyntaxError(json);
-    if (syntaxError) return setError(`Ungültiges JSON: ${syntaxError}`);
+    if (syntaxError) return setError(`Invalid JSON: ${syntaxError}`);
 
     request(async () => {
       const result = await previewImportAction(input);
@@ -145,8 +145,8 @@ function ImportForm({
       const result = await confirmImportAction(input);
       if (!result.ok) return setError(result.error);
       const { added, updated, pruned, skipped } = result.summary;
-      const extra = mode === "source" ? `${pruned} gelöscht` : `${skipped} übersprungen`;
-      toast(`Import: ${added} neu · ${updated} geändert · ${extra}`);
+      const extra = mode === "source" ? `${pruned} deleted` : `${skipped} skipped`;
+      toast(`Import: ${added} new · ${updated} changed · ${extra}`);
       onDone();
       router.refresh();
     });
@@ -176,20 +176,20 @@ function ImportForm({
     <form onSubmit={handlePreview} className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="import-mode">Modus</FieldLabel>
+          <FieldLabel htmlFor="import-mode">Mode</FieldLabel>
           <Select
             id="import-mode"
             value={mode}
             onChange={(e) => setMode(e.target.value === "target" ? "target" : "source")}
           >
-            <option value="source">Quellsprache importieren</option>
+            <option value="source">Import source language</option>
             <option value="target" disabled={locales.length === 0}>
-              Zielsprache importieren
+              Import target language
             </option>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="import-locale">Sprache</FieldLabel>
+          <FieldLabel htmlFor="import-locale">Language</FieldLabel>
           {mode === "source" ? (
             <Input id="import-locale" mono value={sourceLocale} disabled readOnly />
           ) : (
@@ -222,12 +222,12 @@ function ImportForm({
               {ns}
             </option>
           ))}
-          <option value={NEW_NAMESPACE}>Neuer Namespace …</option>
+          <option value={NEW_NAMESPACE}>New namespace…</option>
         </Select>
         {selectedNamespace === NEW_NAMESPACE && (
           <Input
             mono
-            aria-label="Name des neuen Namespace"
+            aria-label="New namespace name"
             value={newNamespace}
             onChange={(e) => setNewNamespace(e.target.value)}
             placeholder="z. B. common"
@@ -244,10 +244,10 @@ function ImportForm({
 
       <ModalActions>
         <Button variant="ghost" onClick={onCancel} disabled={pending}>
-          Abbrechen
+          Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={pending || !json.trim()}>
-          {pending ? "Prüfe …" : "Vorschau"}
+          {pending ? "Checking…" : "Preview"}
         </Button>
       </ModalActions>
     </form>
@@ -269,13 +269,12 @@ function JsonField({
   async function loadFile(file: File | undefined) {
     if (!file) return;
     onError(null);
-    if (!file.name.toLowerCase().endsWith(".json"))
-      return onError("Bitte eine .json-Datei wählen.");
-    if (file.size > MAX_BYTES) return onError("Die Datei ist größer als 5 MB.");
+    if (!file.name.toLowerCase().endsWith(".json")) return onError("Choose a .json file.");
+    if (file.size > MAX_BYTES) return onError("The file is larger than 5 MB.");
     try {
       onChange(await file.text());
     } catch {
-      onError("Die Datei konnte nicht gelesen werden.");
+      onError("The file could not be read.");
     }
   }
 
@@ -302,7 +301,7 @@ function JsonField({
         }`}
       >
         <UploadIcon className="h-5 w-5 text-[#8E8E98]" />
-        <span>.json-Datei hierher ziehen oder auswählen</span>
+        <span>Drag a .json file here or choose one</span>
         <input
           type="file"
           accept=".json,application/json"
@@ -318,7 +317,7 @@ function JsonField({
         rows={8}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={'{\n  "auth": { "login": "Anmelden" }\n}'}
+        placeholder={'{\n  "auth": { "login": "Sign in" }\n}'}
         spellCheck={false}
         className="font-mono !text-xs"
         required

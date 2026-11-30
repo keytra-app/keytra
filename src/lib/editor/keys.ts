@@ -5,6 +5,17 @@ import { projectLocales, projects, translationKeys, translations } from "@/db/sc
 import type { ActionResult } from "@/lib/action-result";
 import { computeSourceHash } from "@/lib/i18n/json";
 import { lockProject } from "@/lib/i18n/sync";
+import { notifyProjectChanged } from "@/lib/projects/webhook";
+import {
+  keyDeletionEntries,
+  keyState,
+  recordRevisions,
+  type RevisionActor,
+  type RevisionEntry,
+  type RevisionMeta,
+  selectTranslationsOf,
+  translationState,
+} from "@/lib/revisions";
 import type { SourceKey } from "./queries";
 
 const sourceKeyColumns = {
@@ -33,9 +44,9 @@ async function findTarget(projectId: string, localeId: string) {
       .limit(1),
   ]);
 
-  if (!project) return { ok: false, error: "Projekt nicht gefunden." } as const;
+  if (!project) return { ok: false, error: "Project not found." } as const;
   if (!locale || locale.code === project.sourceLocale) {
-    return { ok: false, error: "Zielsprache nicht gefunden." } as const;
+    return { ok: false, error: "Target language not found." } as const;
   }
   return { ok: true, project, locale } as const;
 }
@@ -44,7 +55,7 @@ export async function saveTranslation(input: {
   projectId: string;
   keyId: string;
   localeId: string;
-  userId: string;
+  actor: RevisionActor & { id: string };
   value: string;
   sourceValue: string;
 }): Promise<ActionResult<{ projectSlug: string; updatedAt: Date }>> {
@@ -54,54 +65,99 @@ export async function saveTranslation(input: {
 
   const now = new Date();
   const error = await db.transaction(async (tx) => {
+    // Revisions need a total write order per project; see lockProject.
+    await lockProject(tx, input.projectId);
     // FOR SHARE blocks a concurrent source change until this save commits, so its
     // "mark outdated" UPDATE sees this row; a change that committed first fails the check below.
     const [keyRow] = await tx
-      .select({ id: translationKeys.id, sourceValue: translationKeys.sourceValue })
+      .select({
+        id: translationKeys.id,
+        namespace: translationKeys.namespace,
+        key: translationKeys.key,
+        sourceValue: translationKeys.sourceValue,
+      })
       .from(translationKeys)
       .where(keyInProject(input.projectId, input.keyId))
       .for("share");
 
-    if (!keyRow) return "Key nicht gefunden.";
+    if (!keyRow) return "Key not found.";
     if (keyRow.sourceValue !== input.sourceValue) {
-      return "Der Quelltext wurde inzwischen geändert. Bitte Seite neu laden.";
+      return "The source text changed in the meantime. Reload the page.";
     }
     if (input.value.trim() === "" && keyRow.sourceValue.trim() !== "") {
-      return "Übersetzung darf nicht leer sein.";
+      return "Translation can’t be empty.";
     }
+
+    const [previous] = await tx
+      .select({
+        value: translations.value,
+        status: translations.status,
+        isMachineTranslated: translations.isMachineTranslated,
+      })
+      .from(translations)
+      .where(and(eq(translations.keyId, keyRow.id), eq(translations.localeId, locale.id)));
 
     const values = {
       value: input.value,
       status: "translated" as const,
       isMachineTranslated: false,
-      updatedBy: input.userId,
+      updatedBy: input.actor.id,
       updatedAt: now,
     };
     await tx
       .insert(translations)
       .values({ keyId: keyRow.id, localeId: locale.id, ...values })
       .onConflictDoUpdate({ target: [translations.keyId, translations.localeId], set: values });
+    await recordRevisions(tx, input.projectId, { source: "editor", actor: input.actor }, [
+      {
+        entityType: "translation",
+        keyId: keyRow.id,
+        namespace: keyRow.namespace,
+        keyName: keyRow.key,
+        locale: locale.code,
+        before: previous ? translationState(previous) : null,
+        after: translationState(values),
+      },
+    ]);
     return null;
   });
 
   if (error) return { ok: false, error };
+  notifyProjectChanged(input.projectId);
   return { ok: true, projectSlug: project.slug, updatedAt: now };
 }
 
 /** Returns null if the key already exists in the namespace. */
-export async function insertKey(input: {
-  projectId: string;
-  namespace: string;
-  key: string;
-  sourceValue: string;
-  description: string | null;
-}): Promise<SourceKey | null> {
+export async function insertKey(
+  input: {
+    projectId: string;
+    namespace: string;
+    key: string;
+    sourceValue: string;
+    description: string | null;
+  },
+  actor: RevisionActor,
+): Promise<SourceKey | null> {
   try {
-    const [created] = await db
-      .insert(translationKeys)
-      .values({ ...input, sourceHash: computeSourceHash(input.sourceValue) })
-      .returning(sourceKeyColumns);
-    return created;
+    return await db.transaction(async (tx) => {
+      await lockProject(tx, input.projectId);
+      const [created] = await tx
+        .insert(translationKeys)
+        .values({ ...input, sourceHash: computeSourceHash(input.sourceValue) })
+        .returning(sourceKeyColumns);
+      await recordRevisions(tx, input.projectId, { source: "editor", actor }, [
+        {
+          entityType: "key",
+          keyId: created.id,
+          namespace: created.namespace,
+          keyName: created.key,
+          locale: null,
+          before: null,
+          after: keyState(created),
+        },
+      ]);
+      return created;
+    });
   } catch (e) {
     if (isUniqueViolation(e)) return null;
     throw e;
@@ -116,6 +172,7 @@ export async function updateKey(
   projectId: string,
   keyId: string,
   changes: { sourceValue?: string; description?: string | null },
+  actor: RevisionActor,
 ) {
   return db.transaction(async (tx) => {
     // Same lock as imports: a concurrent target import must not re-mark this key as translated.
@@ -123,6 +180,8 @@ export async function updateKey(
     const [existing] = await tx
       .select({
         id: translationKeys.id,
+        namespace: translationKeys.namespace,
+        key: translationKeys.key,
         sourceValue: translationKeys.sourceValue,
         sourceHash: translationKeys.sourceHash,
         description: translationKeys.description,
@@ -139,66 +198,71 @@ export async function updateKey(
       changes.description === undefined ? existing.description : changes.description;
     const sourceChanged = sourceHash !== existing.sourceHash;
 
+    const ref = { keyId: existing.id, namespace: existing.namespace, keyName: existing.key };
+    const entries: RevisionEntry[] = [
+      {
+        entityType: "key",
+        ...ref,
+        locale: null,
+        before: keyState(existing),
+        after: keyState({ sourceValue, description }),
+      },
+    ];
+
     await tx
       .update(translationKeys)
       .set({ sourceValue, sourceHash, description, updatedAt: new Date() })
       .where(eq(translationKeys.id, existing.id));
 
     if (sourceChanged) {
+      for (const t of await selectTranslationsOf(tx, [existing.id])) {
+        if (t.status !== "translated") continue;
+        const before = translationState(t);
+        entries.push({
+          entityType: "translation",
+          ...ref,
+          locale: t.locale,
+          before,
+          after: { ...before, status: "outdated" },
+        });
+      }
       await tx
         .update(translations)
         .set({ status: "outdated" })
         .where(and(eq(translations.keyId, existing.id), eq(translations.status, "translated")));
     }
+    await recordRevisions(tx, projectId, { source: "editor", actor }, entries);
 
     return { sourceChanged, sourceValue, description };
   });
 }
 
-/** Returns false if the key doesn't exist. */
-export async function deleteKey(projectId: string, keyId: string): Promise<boolean> {
-  const deleted = await db
-    .delete(translationKeys)
-    .where(keyInProject(projectId, keyId))
-    .returning({ id: translationKeys.id });
-  return deleted.length > 0;
-}
-
-/** Marks all currently translated translations of the given project keys as outdated. */
-export async function markKeysOutdated(
+/**
+ * Deletes keys of the project (translations cascade) after recording them and their
+ * translations as one revision batch. Returns the number of deleted keys.
+ */
+export async function deleteKeys(
   projectId: string,
   keyIds: string[],
-): Promise<{ matchedKeys: number; updatedTranslations: number }> {
-  if (keyIds.length === 0) return { matchedKeys: 0, updatedTranslations: 0 };
+  meta: RevisionMeta,
+): Promise<number> {
+  if (keyIds.length === 0) return 0;
 
   return db.transaction(async (tx) => {
     await lockProject(tx, projectId);
-    const owned = await tx
+    const inProject = and(
+      eq(translationKeys.projectId, projectId),
+      inArray(translationKeys.id, keyIds),
+    );
+    const existing = await tx
       .select({ id: translationKeys.id })
       .from(translationKeys)
-      .where(and(eq(translationKeys.projectId, projectId), inArray(translationKeys.id, keyIds)));
+      .where(inProject);
+    if (existing.length === 0) return 0;
 
-    if (owned.length === 0) return { matchedKeys: 0, updatedTranslations: 0 };
-
-    const ownedIds = owned.map((row) => row.id);
-    const updated = await tx
-      .update(translations)
-      .set({ status: "outdated" })
-      .where(and(inArray(translations.keyId, ownedIds), eq(translations.status, "translated")))
-      .returning({ id: translations.id });
-
-    return { matchedKeys: ownedIds.length, updatedTranslations: updated.length };
+    const ids = existing.map((k) => k.id);
+    await recordRevisions(tx, projectId, meta, await keyDeletionEntries(tx, ids));
+    await tx.delete(translationKeys).where(inArray(translationKeys.id, ids));
+    return ids.length;
   });
-}
-
-/** Deletes multiple keys belonging to the project (translations cascade). */
-export async function deleteKeysBulk(projectId: string, keyIds: string[]): Promise<number> {
-  if (keyIds.length === 0) return 0;
-
-  const deleted = await db
-    .delete(translationKeys)
-    .where(and(eq(translationKeys.projectId, projectId), inArray(translationKeys.id, keyIds)))
-    .returning({ id: translationKeys.id });
-
-  return deleted.length;
 }

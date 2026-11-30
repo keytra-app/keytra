@@ -13,9 +13,9 @@ import { isValidLocaleCode, isValidSlug, resolveLocaleName } from "@/lib/i18n/lo
 import { replaceProjectAccess } from "./access";
 import { findProjectById, revalidateProject } from "./lookup";
 
-const PROJECT_NOT_FOUND = { ok: false, error: "Projekt nicht gefunden." } as const;
-const INVALID_PROJECT_ID = { ok: false, error: "Ungültige Projekt-ID." } as const;
-const INVALID_ID = { ok: false, error: "Ungültige ID." } as const;
+const PROJECT_NOT_FOUND = { ok: false, error: "Project not found." } as const;
+const INVALID_PROJECT_ID = { ok: false, error: "Invalid project ID." } as const;
+const INVALID_ID = { ok: false, error: "Invalid ID." } as const;
 
 export async function createProjectAction(input: {
   name: string;
@@ -31,26 +31,25 @@ export async function createProjectAction(input: {
   const sourceLocale = asText(input.sourceLocale).trim();
 
   if (!name || name.length > 100) {
-    return { ok: false, error: "Projektname muss zwischen 1 und 100 Zeichen lang sein." };
+    return { ok: false, error: "Project name must be between 1 and 100 characters." };
   }
   if (!isValidSlug(slug)) {
     return {
       ok: false,
-      error: "Slug darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten.",
+      error: "Slug may only contain lowercase letters, numbers and hyphens.",
     };
   }
   if (description && description.length > 500) {
-    return { ok: false, error: "Beschreibung darf maximal 500 Zeichen lang sein." };
+    return { ok: false, error: "Description must be at most 500 characters." };
   }
   if (!isValidLocaleCode(sourceLocale)) {
-    return { ok: false, error: "Ungültiger Locale-Code (z. B. en, de, pt-BR)." };
+    return { ok: false, error: "Invalid locale code (e.g. en, de, pt-BR)." };
   }
 
   try {
     await db.insert(projects).values({ name, slug, description, sourceLocale });
   } catch (e) {
-    if (isUniqueViolation(e))
-      return { ok: false, error: `Der Slug „${slug}“ ist bereits vergeben.` };
+    if (isUniqueViolation(e)) return { ok: false, error: `The slug “${slug}” is already taken.` };
     throw e;
   }
 
@@ -69,14 +68,14 @@ export async function addLocaleAction(input: {
 
   const code = asText(input.code).trim();
   if (!isValidLocaleCode(code)) {
-    return { ok: false, error: "Ungültiger Locale-Code (z. B. de, fr, pt-BR)." };
+    return { ok: false, error: "Invalid locale code (e.g. de, fr, pt-BR)." };
   }
 
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
   if (code.toLowerCase() === project.sourceLocale.toLowerCase()) {
-    return { ok: false, error: `„${code}“ ist bereits die Ausgangssprache dieses Projekts.` };
+    return { ok: false, error: `“${code}” is already this project’s source language.` };
   }
 
   try {
@@ -85,7 +84,7 @@ export async function addLocaleAction(input: {
       .values({ projectId: project.id, code, name: resolveLocaleName(code, asText(input.name)) });
   } catch (e) {
     if (isUniqueViolation(e)) {
-      return { ok: false, error: `Die Sprache „${code}“ existiert bereits im Projekt.` };
+      return { ok: false, error: `The language “${code}” already exists in this project.` };
     }
     throw e;
   }
@@ -124,13 +123,13 @@ export async function updateProjectAccessAction(input: {
 
   if (!UUID_RE.test(input.projectId)) return INVALID_PROJECT_ID;
   if (input.translatorAccess !== "all" && input.translatorAccess !== "selected") {
-    return { ok: false, error: "Ungültiger Zugriffsmodus." };
+    return { ok: false, error: "Invalid access mode." };
   }
 
   const project = await findProjectById(input.projectId);
   if (!project) return PROJECT_NOT_FOUND;
 
-  if (!Array.isArray(input.memberIds)) return { ok: false, error: "Ungültige Mitgliederliste." };
+  if (!Array.isArray(input.memberIds)) return { ok: false, error: "Invalid member list." };
   const memberIds = [
     ...new Set(input.memberIds.filter((id) => typeof id === "string" && UUID_RE.test(id))),
   ];
@@ -150,7 +149,7 @@ export async function createApiKeyAction(input: {
 
   const name = asText(input.name).trim();
   if (!name || name.length > 80) {
-    return { ok: false, error: "Bitte einen Namen (1–80 Zeichen) für den API-Key angeben." };
+    return { ok: false, error: "Enter a name (1–80 characters) for the API key." };
   }
 
   const project = await findProjectById(input.projectId);
@@ -194,7 +193,7 @@ export async function deleteProjectAction(input: {
   if (!project) return PROJECT_NOT_FOUND;
 
   if (asText(input.confirmSlug).trim() !== project.slug) {
-    return { ok: false, error: `Bitte gib exakt „${project.slug}“ zur Bestätigung ein.` };
+    return { ok: false, error: `Type “${project.slug}” exactly to confirm.` };
   }
 
   await db.delete(projects).where(eq(projects.id, project.id));
@@ -205,19 +204,44 @@ export async function deleteProjectAction(input: {
 
 const MAX_CONTEXT_LENGTH = 2000;
 
-export async function updateTranslationContextAction(input: {
+function readWebhookUrl(value: string): string | null | undefined {
+  if (!value) return null;
+  if (value.length > 2000) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Name, description, LLM context and webhook. The slug stays fixed: CI configs depend on it. */
+export async function updateProjectSettingsAction(input: {
   projectId: string;
+  name: string;
+  description: string;
   translationContext: string;
+  webhookUrl: string;
 }): Promise<ActionResult> {
   await requireAdmin();
   if (!UUID_RE.test(input.projectId)) return INVALID_PROJECT_ID;
 
-  const value = typeof input.translationContext === "string" ? input.translationContext : null;
-  if (value === null || value.length > MAX_CONTEXT_LENGTH || value.includes("\0")) {
-    return {
-      ok: false,
-      error: `Kontext darf maximal ${MAX_CONTEXT_LENGTH} Zeichen lang sein.`,
-    };
+  const name = asText(input.name).trim();
+  const description = asText(input.description).trim();
+  const translationContext = asText(input.translationContext).trim();
+  const webhookUrl = readWebhookUrl(asText(input.webhookUrl).trim());
+
+  if (!name || name.length > 100) {
+    return { ok: false, error: "Project name must be between 1 and 100 characters." };
+  }
+  if (description.length > 500) {
+    return { ok: false, error: "Description must be at most 500 characters." };
+  }
+  if (translationContext.length > MAX_CONTEXT_LENGTH || translationContext.includes("\0")) {
+    return { ok: false, error: `Context must be at most ${MAX_CONTEXT_LENGTH} characters.` };
+  }
+  if (webhookUrl === undefined) {
+    return { ok: false, error: "Webhook must be a valid http(s) URL." };
   }
 
   const project = await findProjectById(input.projectId);
@@ -225,7 +249,12 @@ export async function updateTranslationContextAction(input: {
 
   await db
     .update(projects)
-    .set({ translationContext: value.trim() || null })
+    .set({
+      name,
+      description: description || null,
+      translationContext: translationContext || null,
+      webhookUrl,
+    })
     .where(eq(projects.id, project.id));
   revalidateProject(project.slug);
   return { ok: true };

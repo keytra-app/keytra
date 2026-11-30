@@ -43,7 +43,7 @@ export const PROVIDER_PRESETS: Preset[] = [
     model: "deepseek-chat",
   },
   {
-    label: "Ollama (lokal)",
+    label: "Ollama (local)",
     type: "openai_compatible",
     baseUrl: "http://localhost:11434/v1",
     model: "llama3.2",

@@ -4,7 +4,7 @@ import { Select } from "@/components/ui/input";
 import type { Role } from "@/lib/auth/session";
 
 const ROLES = ["translator", "admin"] as const satisfies readonly Role[];
-const ROLE_LABELS: Record<Role, string> = { admin: "Admin", translator: "Übersetzer" };
+const ROLE_LABELS: Record<Role, string> = { admin: "Admin", translator: "Translator" };
 
 export function RoleBadge({ role }: { role: Role }) {
   return <Badge variant={role === "admin" ? "solid" : "info"}>{ROLE_LABELS[role]}</Badge>;

@@ -17,7 +17,7 @@ export function useCopyToClipboard(resetMs: number) {
       if (toastMessage) toast(toastMessage);
       window.setTimeout(() => setCopied(false), resetMs);
     } catch {
-      toast("Kopieren fehlgeschlagen.", "error");
+      toast("Copying failed.", "error");
     }
   }
 
@@ -26,8 +26,8 @@ export function useCopyToClipboard(resetMs: number) {
 
 export function CopyButton({
   value,
-  label = "Kopieren",
-  copiedLabel = "Kopiert",
+  label = "Copy",
+  copiedLabel = "Copied",
   toastMessage,
   variant = "secondary",
   size = "xs",

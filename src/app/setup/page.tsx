@@ -8,11 +8,11 @@ export default async function SetupPage() {
 
   return (
     <AuthForm
-      title="Keytra einrichten"
-      description="Lege den ersten Admin-Account an."
+      title="Set up Keytra"
+      description="Create the first admin account."
       action={setupAction}
       fields={["name", "email", "new-password"]}
-      submitLabel="Admin anlegen"
+      submitLabel="Create admin"
     />
   );
 }

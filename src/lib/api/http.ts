@@ -15,8 +15,9 @@ export function enumParam<T extends string>(
   return options.find((o) => o === value) ?? null;
 }
 
+/** "*" is reserved: `pull?namespace=*` returns every namespace at once. */
 export const isValidNamespace = (value: string) =>
-  value.length > 0 && value.length <= 100 && !value.includes("\0");
+  value.length > 0 && value.length <= 100 && !value.includes("\0") && value !== "*";
 
 export function namespaceParam(url: URL): string | null {
   const value = url.searchParams.get("namespace") ?? "default";

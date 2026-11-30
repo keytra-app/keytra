@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     keyIds.length > BATCH_SIZE ||
     !keyIds.every((id) => typeof id === "string" && UUID_RE.test(id))
   ) {
-    return apiError(400, `Zwischen 1 und ${BATCH_SIZE} gültige Keys erforderlich.`);
+    return apiError(400, `Provide between 1 and ${BATCH_SIZE} valid keys.`);
   }
 
   const keys = await loadKeys(context, keyIds as string[]);
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   try {
     const results = await translateKeys(context, open, request.signal);
     // Cancelled by the user: don't write anything they no longer expect.
-    if (request.signal.aborted) return apiError(499, "Übersetzung abgebrochen.");
+    if (request.signal.aborted) return apiError(499, "Translation cancelled.");
     const response = await saveMachineTranslations(context, open, results);
     revalidateProject(context.project.slug);
     return Response.json({ ...response, unchanged: response.unchanged + alreadyDone });

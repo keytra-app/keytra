@@ -8,6 +8,7 @@ import { isValidNamespace } from "@/lib/api/http";
 import { requireAdmin, UUID_RE } from "@/lib/auth/session";
 import { flattenJson, InvalidJsonError } from "@/lib/i18n/json";
 import { importTargetTranslations, syncSourceKeys } from "@/lib/i18n/sync";
+import type { RevisionMeta } from "@/lib/revisions";
 import { findProjectById, revalidateProject } from "./lookup";
 
 export type ImportInput = {
@@ -38,7 +39,7 @@ function parseEntries(json: string): { entries: Record<string, string> } | { err
     return { entries: flattenJson(JSON.parse(json.trim())) };
   } catch (e) {
     if (e instanceof InvalidJsonError || e instanceof SyntaxError) {
-      return { error: `Ungültiges JSON: ${e.message}` };
+      return { error: `Invalid JSON: ${e.message}` };
     }
     throw e;
   }
@@ -53,7 +54,13 @@ async function localeBelongsToProject(localeId: string, projectId: string) {
 }
 
 async function importSourceFile(
-  input: { projectId: string; namespace: string; entries: Record<string, string>; prune: boolean },
+  input: {
+    projectId: string;
+    namespace: string;
+    entries: Record<string, string>;
+    prune: boolean;
+    meta: RevisionMeta;
+  },
   dryRun: boolean,
 ): Promise<ImportResult> {
   // The preview always computes the prune candidates, so the UI can toggle without a new request.
@@ -72,37 +79,38 @@ async function runImport(
   input: ImportInput,
   dryRun: boolean,
 ): Promise<ActionResult<{ summary: ImportSummary }>> {
-  await requireAdmin();
+  const user = await requireAdmin();
+  const meta: RevisionMeta = { source: "import", actor: { id: user.id, label: user.name } };
 
   const { projectId, localeId } = input;
   const namespace = String(input.namespace).trim();
-  if (!UUID_RE.test(projectId)) return { ok: false, error: "Ungültige Projekt-ID." };
+  if (!UUID_RE.test(projectId)) return { ok: false, error: "Invalid project ID." };
   if (localeId !== null && !UUID_RE.test(localeId)) {
-    return { ok: false, error: "Ungültige Sprache." };
+    return { ok: false, error: "Invalid language." };
   }
   if (!isValidNamespace(namespace)) {
-    return { ok: false, error: "Namespace muss zwischen 1 und 100 Zeichen lang sein." };
+    return { ok: false, error: "Namespace must be between 1 and 100 characters." };
   }
 
   const parsed = parseEntries(String(input.json));
   if ("error" in parsed) return { ok: false, error: parsed.error };
   const { entries } = parsed;
   if (Object.keys(entries).length === 0) {
-    return { ok: false, error: "Die Datei enthält keine Keys." };
+    return { ok: false, error: "The file contains no keys." };
   }
 
   const project = await findProjectById(projectId);
-  if (!project) return { ok: false, error: "Projekt nicht gefunden." };
+  if (!project) return { ok: false, error: "Project not found." };
 
   let result: ImportResult;
   if (localeId === null) {
     result = await importSourceFile(
-      { projectId, namespace, entries, prune: input.prune === true },
+      { projectId, namespace, entries, prune: input.prune === true, meta },
       dryRun,
     );
   } else {
     if (!(await localeBelongsToProject(localeId, projectId))) {
-      return { ok: false, error: "Sprache nicht gefunden." };
+      return { ok: false, error: "Language not found." };
     }
     const imported = await importTargetTranslations({
       projectId,
@@ -110,6 +118,7 @@ async function runImport(
       namespace,
       entries,
       dryRun,
+      meta,
     });
     result = { pruned: 0, ...imported };
   }

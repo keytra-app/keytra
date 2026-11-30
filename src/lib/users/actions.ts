@@ -11,13 +11,13 @@ export async function updateUserRoleAction(userId: string, role: Role): Promise<
   const admin = await requireAdmin();
 
   if (!UUID_RE.test(userId)) {
-    return { ok: false, error: "Ungültige Benutzer-ID." };
+    return { ok: false, error: "Invalid user ID." };
   }
   if (!isRole(role)) {
-    return { ok: false, error: "Ungültige Rolle." };
+    return { ok: false, error: "Invalid role." };
   }
   if (userId === admin.id) {
-    return { ok: false, error: "Die eigene Rolle kann nicht geändert werden." };
+    return { ok: false, error: "You can’t change your own role." };
   }
 
   const [updated] = await db
@@ -27,7 +27,7 @@ export async function updateUserRoleAction(userId: string, role: Role): Promise<
     .returning({ id: users.id });
 
   if (!updated) {
-    return { ok: false, error: "Benutzer nicht gefunden." };
+    return { ok: false, error: "User not found." };
   }
 
   revalidatePath("/settings/users");
@@ -38,15 +38,15 @@ export async function deleteUserAction(userId: string): Promise<ActionResult> {
   const admin = await requireAdmin();
 
   if (!UUID_RE.test(userId)) {
-    return { ok: false, error: "Ungültige Benutzer-ID." };
+    return { ok: false, error: "Invalid user ID." };
   }
   if (userId === admin.id) {
-    return { ok: false, error: "Der eigene Account kann nicht gelöscht werden." };
+    return { ok: false, error: "You can’t delete your own account." };
   }
 
   const [deleted] = await db.delete(users).where(eq(users.id, userId)).returning({ id: users.id });
   if (!deleted) {
-    return { ok: false, error: "Benutzer nicht gefunden." };
+    return { ok: false, error: "User not found." };
   }
 
   revalidatePath("/settings/users");

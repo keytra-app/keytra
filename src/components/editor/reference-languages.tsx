@@ -20,21 +20,19 @@ export function ReferenceLanguages({ references }: { references: EditorReference
       >
         <span className="flex items-center gap-2 text-xs font-medium text-[#141416]">
           <Chevron className="h-3.5 w-3.5 text-[#8E8E98]" />
-          <span>Referenz-Sprachen</span>
+          <span>Reference languages</span>
           <span className="rounded-md bg-[#F0F0F4] px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-[#52525B] tabular-nums">
             {references.length}
           </span>
         </span>
-        <span className="text-[11px] text-[#8E8E98]">
-          {open ? "Ausblenden" : "Andere Sprachen anzeigen"}
-        </span>
+        <span className="text-[11px] text-[#8E8E98]">{open ? "Hide" : "Show other languages"}</span>
       </button>
 
       {open && (
         <div className="border-t border-[#F0F0F4]">
           {references.length === 0 ? (
             <p className="px-4 py-3.5 text-xs text-[#8E8E98]">
-              Noch keine fertigen Übersetzungen dieses Keys in anderen Zielsprachen vorhanden.
+              No finished translations of this key in other languages yet.
             </p>
           ) : (
             <div className="divide-y divide-[#F0F0F4]">
@@ -56,8 +54,8 @@ function ReferenceRow({ reference }: { reference: EditorReferenceTranslation }) 
   return (
     <button
       type="button"
-      onClick={() => copy(value, `Referenz (${localeCode}) kopiert.`)}
-      title="Klicken zum Kopieren"
+      onClick={() => copy(value, `Reference (${localeCode}) copied.`)}
+      title="Click to copy"
       className="group flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FAFAFC]"
     >
       <div className="min-w-0 flex-1 space-y-1">
@@ -75,7 +73,7 @@ function ReferenceRow({ reference }: { reference: EditorReferenceTranslation }) 
         {copied ? (
           <>
             <CheckIcon className="h-3.5 w-3.5 text-[#1B7A43]" />
-            <span className="font-medium text-[#1B7A43]">Kopiert</span>
+            <span className="font-medium text-[#1B7A43]">Copied</span>
           </>
         ) : (
           <CopyIcon className="h-3.5 w-3.5" />

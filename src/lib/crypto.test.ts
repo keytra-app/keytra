@@ -21,17 +21,17 @@ describe("secret vault", () => {
     const flipped = Buffer.from(data, "base64");
     flipped[0] ^= 1;
     expect(() => decryptSecret([v, iv, tag, flipped.toString("base64")].join(":"))).toThrow(
-      /manipuliert/,
+      /tampered/,
     );
     const payload = encryptSecret("secret-value");
     vi.stubEnv("ENCRYPTION_KEY", "another-sixteen-chars-key");
-    expect(() => decryptSecret(payload)).toThrow(/manipuliert/);
+    expect(() => decryptSecret(payload)).toThrow(/tampered/);
   });
 
   it("rejects malformed payloads", () => {
-    expect(() => decryptSecret("plain")).toThrow(/Format/);
-    expect(() => decryptSecret("v2:a:b:c")).toThrow(/Format/);
-    expect(() => decryptSecret("v1:AAAA:AAAA:AAAA")).toThrow(/Format/);
+    expect(() => decryptSecret("plain")).toThrow(/format/);
+    expect(() => decryptSecret("v2:a:b:c")).toThrow(/format/);
+    expect(() => decryptSecret("v1:AAAA:AAAA:AAAA")).toThrow(/format/);
   });
 
   it("refuses to encrypt without a usable master key", () => {

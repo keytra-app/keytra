@@ -1,6 +1,7 @@
 "use client";
 
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { KeyHistoryDrawer } from "@/components/history/key-history-drawer";
 import { CreateKeyModal } from "@/components/keys/create-key-modal";
 import { DeleteKeyModal, EditKeyModal } from "@/components/keys/key-modals";
 import {
@@ -8,7 +9,9 @@ import {
   type AutoTranslateRequest,
 } from "@/components/translation/auto-translate-modal";
 import { useToast } from "@/components/ui/toast";
+import type { KeyState, TranslationState } from "@/db/schema";
 import type { EditorPageData, SourceKey } from "@/lib/editor/queries";
+import type { RollbackChange } from "@/lib/rollback";
 import { EditorEmptyState } from "./editor-empty-state";
 import { EditorHeader } from "./editor-header";
 import { KeyListSidebar } from "./key-list-sidebar";
@@ -38,7 +41,14 @@ function focusAtEnd(ref: RefObject<HTMLTextAreaElement | null>) {
   });
 }
 
-export function TranslationEditor({ data }: { data: EditorPageData }) {
+export function TranslationEditor({
+  data,
+  linkedKeyId,
+}: {
+  data: EditorPageData;
+  /** Preselected through `?key=`. */
+  linkedKeyId?: string;
+}) {
   const { toast } = useToast();
   const isAdmin = data.user.role === "admin";
 
@@ -47,12 +57,14 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
   const filters = useKeyFilters(keys, drafts);
   const { filteredKeys, filter, activeNamespace } = filters;
 
-  const [mobileView, setMobileView] = useState<"list" | "editor">("list");
+  const [mobileView, setMobileView] = useState<"list" | "editor">(linkedKeyId ? "editor" : "list");
   const [createOpen, setCreateOpen] = useState(false);
   const [editingKey, setEditingKey] = useState<SourceKey | null>(null);
   const [deletingKey, setDeletingKey] = useState<SourceKey | null>(null);
   const [inlineDescEditing, setInlineDescEditing] = useState(false);
   const [bulkRequest, setBulkRequest] = useState<AutoTranslateRequest | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyCounts, setHistoryCounts] = useState(data.historyCounts);
   const canTranslate = data.providers.length > 0;
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -64,6 +76,11 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
   }, [focusTextarea]);
 
   const globalStats = useMemo(() => countByStatus(keys), [keys]);
+  const localeDone = keys.length > 0 && globalStats.untranslated + globalStats.outdated === 0;
+  // Counts of other locales are from page load; this session only changed the active one.
+  const nextLocale = localeDone
+    ? data.locales.find((l) => l.id !== data.locale.id && l.translatedCount < keys.length)
+    : undefined;
 
   const onSelect = useCallback(() => {
     setMobileView("editor");
@@ -72,7 +89,7 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
   }, [focusTextarea]);
   const { selectedId, setSelectedKeyId, selectKey, stepKey } = useKeySelection(
     filteredKeys,
-    (data.keys.find(isOpen) ?? data.keys[0])?.id ?? null,
+    linkedKeyId ?? (data.keys.find(isOpen) ?? data.keys[0])?.id ?? null,
     onSelect,
   );
   const selectedKey = keys.find((k) => k.id === selectedId) ?? null;
@@ -82,7 +99,7 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
 
     const value = currentValue(selectedKey, drafts);
     if (value.trim() === "" && selectedKey.sourceValue.trim() !== "") {
-      toast("Übersetzung darf nicht leer sein.", "error");
+      toast("Translation can’t be empty.", "error");
       return;
     }
     // Saving unchanged machine output is the human review that clears its "AI" mark.
@@ -99,15 +116,20 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
     if (nextOpenKey) {
       setSelectedKeyId(nextOpenKey.id);
       focusTextarea();
+    } else if (!findNextOpenKey(keys, selectedKey.id)) {
+      // The whole locale is done: the empty state offers the next locale with open keys.
+      setSelectedKeyId(null);
+      toast("All keys in this language are translated.");
     } else if (filter === "untranslated" || filter === "outdated") {
       setSelectedKeyId(null);
-      toast("Alle offenen Keys in diesem Filter erledigt.");
+      toast("All open keys in this filter are done.");
     } else {
-      toast("Übersetzung gespeichert.");
+      toast("Translation saved.");
     }
   }, [
     selectedKey,
     drafts,
+    keys,
     filteredKeys,
     filter,
     persistTranslation,
@@ -136,7 +158,12 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
   }, [selectedKey, translate]);
 
   useEditorShortcuts({
-    disabled: createOpen || Boolean(editingKey) || Boolean(deletingKey) || Boolean(bulkRequest),
+    disabled:
+      createOpen ||
+      historyOpen ||
+      Boolean(editingKey) ||
+      Boolean(deletingKey) ||
+      Boolean(bulkRequest),
     onTranslate: canTranslate ? translateCurrent : undefined,
     saveDisabled: inlineDescEditing,
     onSearch: focusSearch,
@@ -155,6 +182,33 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
     setMobileView("editor");
     // While the modal stays open for the next key, it keeps the focus.
     if (!keepOpen) focusTextarea();
+  }
+
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
+  const selectedKeyId = selectedKey?.id;
+  const handleHistoryLoaded = useCallback(
+    (count: number) => {
+      if (selectedKeyId) setHistoryCounts((prev) => ({ ...prev, [selectedKeyId]: count }));
+    },
+    [selectedKeyId],
+  );
+
+  function handleRestored(change: RollbackChange) {
+    if (!selectedKey) return;
+    if (change.entityType === "key") {
+      const target = change.targetState as KeyState;
+      editorKeys.applyKeyUpdate({
+        keyId: selectedKey.id,
+        sourceValue: target.sourceText,
+        description: target.description,
+        sourceChanged: target.sourceText !== selectedKey.sourceValue,
+      });
+    } else if (change.locale === data.locale.code) {
+      editorKeys.applyRestoredTranslation(
+        selectedKey.id,
+        change.targetState as TranslationState | null,
+      );
+    }
   }
 
   function handleDeletedKey(keyId: string) {
@@ -237,6 +291,8 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
                 onDescriptionSaved={editorKeys.setDescription}
                 onOpenEditKey={setEditingKey}
                 onOpenDeleteKey={setDeletingKey}
+                historyCount={historyCounts[selectedKey.id] ?? 0}
+                onOpenHistory={() => setHistoryOpen(true)}
                 onBackToListMobile={() => setMobileView("list")}
                 onInlineEditingChange={setInlineDescEditing}
               />
@@ -246,6 +302,11 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
                 isAdmin={isAdmin}
                 filter={filter}
                 isFiltered={filters.isFiltered}
+                localeDone={localeDone}
+                nextLocaleHref={
+                  nextLocale && `/projects/${data.project.slug}/translate/${nextLocale.code}`
+                }
+                nextLocaleName={nextLocale?.name}
                 onCreateKey={() => setCreateOpen(true)}
                 onResetFilters={filters.resetFilters}
               />
@@ -253,6 +314,22 @@ export function TranslationEditor({ data }: { data: EditorPageData }) {
           </main>
         </div>
       </div>
+
+      {historyOpen && selectedKey && (
+        <KeyHistoryDrawer
+          key={selectedKey.id}
+          projectSlug={data.project.slug}
+          keyId={selectedKey.id}
+          keyName={selectedKey.key}
+          namespace={selectedKey.namespace}
+          sourceLocale={data.project.sourceLocale}
+          activeLocale={data.locale.code}
+          isAdmin={isAdmin}
+          onClose={closeHistory}
+          onLoaded={handleHistoryLoaded}
+          onRestored={handleRestored}
+        />
+      )}
 
       {bulkRequest && (
         <AutoTranslateModal

@@ -39,9 +39,9 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
         setLink(result.link);
         try {
           await navigator.clipboard.writeText(result.link);
-          toast("Einladungslink erstellt und in die Zwischenablage kopiert.");
+          toast("Invite link created and copied to the clipboard.");
         } catch {
-          toast("Einladungslink erstellt.");
+          toast("Invite link created.");
         }
         router.refresh();
       }
@@ -52,38 +52,38 @@ export function InviteModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       onClose={() => !pending && onClose()}
-      title="Mitglied einladen"
-      description="Einmaliger Einladungslink, 7 Tage gültig, ohne E-Mail-Versand."
+      title="Invite member"
+      description="Single-use invite link, valid for 7 days, no email is sent."
     >
       {link ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E8E8EC] bg-[#FAFAFC] py-2 pr-2 pl-3">
             <code className="truncate font-mono text-xs text-[#141416] select-all">{link}</code>
-            <CopyButton value={link} toastMessage="Einladungslink kopiert." />
+            <CopyButton value={link} toastMessage="Invite link copied." />
           </div>
           <p className="text-xs text-[#71717A]">
-            Kopiere den Link jetzt. Er wird nach dem Schließen nicht erneut angezeigt.
+            Copy the link now. It won’t be shown again after closing.
           </p>
           <ModalActions>
             <Button variant="primary" onClick={onClose}>
-              Fertig
+              Done
             </Button>
           </ModalActions>
         </div>
       ) : (
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="space-y-1.5">
-            <FieldLabel htmlFor="invite-role">Rolle</FieldLabel>
+            <FieldLabel htmlFor="invite-role">Role</FieldLabel>
             <RoleSelect id="invite-role" value={role} onChange={setRole} disabled={pending} />
           </div>
           <FormError>{error}</FormError>
           <ModalActions>
             <Button variant="ghost" onClick={onClose} disabled={pending}>
-              Abbrechen
+              Cancel
             </Button>
             <Button type="submit" variant="primary" disabled={pending}>
               <LinkIcon className="h-3.5 w-3.5" />
-              <span>{pending ? "Erstelle Link …" : "Link erstellen"}</span>
+              <span>{pending ? "Creating link…" : "Create link"}</span>
             </Button>
           </ModalActions>
         </form>

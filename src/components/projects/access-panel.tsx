@@ -51,7 +51,7 @@ export function AccessPanel({
         toast(result.error, "error");
         return;
       }
-      toast("Zugriffseinstellungen gespeichert.");
+      toast("Access settings saved.");
       router.refresh();
     });
   }
@@ -59,28 +59,28 @@ export function AccessPanel({
   return (
     <section className="max-w-3xl space-y-5">
       <div className="space-y-0.5">
-        <h2 className="text-sm font-semibold text-[#141416]">Übersetzer-Zugriff</h2>
+        <h2 className="text-sm font-semibold text-[#141416]">Translator access</h2>
         <p className="text-xs text-[#71717A]">
-          Admins haben immer Zugriff auf alle Projekte. Lege fest, welche Übersetzer dieses Projekt
-          sehen und übersetzen dürfen.
+          Admins always have access to all projects. Choose which translators can see and translate
+          this project.
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <AccessModeCard
-          title="Alle Übersetzer"
+          title="All translators"
           active={mode === "all"}
           onSelect={() => setMode("all")}
         >
-          Jeder Account mit der Rolle <span className="font-medium text-[#141416]">Übersetzer</span>{" "}
-          hat automatisch Zugriff.
+          Every account with the <span className="font-medium text-[#141416]">Translator</span> role
+          has access automatically.
         </AccessModeCard>
         <AccessModeCard
-          title="Nur ausgewählte Übersetzer"
+          title="Selected translators only"
           active={mode === "selected"}
           onSelect={() => setMode("selected")}
         >
-          Nur die unten ausgewählten Übersetzer sehen dieses Projekt.
+          Only the translators selected below see this project.
         </AccessModeCard>
       </div>
 
@@ -88,7 +88,7 @@ export function AccessPanel({
         <div className="overflow-hidden rounded-xl border border-[#E8E8EC] bg-white">
           <div className="flex items-center justify-between border-b border-[#ECECF0] bg-[#FAFAFC] px-4 py-2.5">
             <span className="text-xs font-medium text-[#52525B]">
-              Freigegebene Übersetzer ({selectedIds.length}/{translators.length})
+              Translators with access ({selectedIds.length}/{translators.length})
             </span>
             {translators.length > 0 && (
               <div className="flex items-center gap-2 text-[11px] font-medium">
@@ -97,7 +97,7 @@ export function AccessPanel({
                   onClick={() => setSelectedIds(translators.map((t) => t.id))}
                   className="text-[#71717A] transition-colors hover:text-[#141416] cursor-pointer"
                 >
-                  Alle
+                  All
                 </button>
                 <span className="text-[#D4D4DC]">·</span>
                 <button
@@ -105,7 +105,7 @@ export function AccessPanel({
                   onClick={() => setSelectedIds([])}
                   className="text-[#71717A] transition-colors hover:text-[#141416] cursor-pointer"
                 >
-                  Keine
+                  None
                 </button>
               </div>
             )}
@@ -113,12 +113,12 @@ export function AccessPanel({
 
           {translators.length === 0 ? (
             <div className="px-4 py-6 text-xs text-[#71717A]">
-              Noch keine Übersetzer-Accounts vorhanden.{" "}
+              No translator accounts yet.{" "}
               <Link
                 href="/settings/users"
                 className="font-medium text-[#141416] underline decoration-[#D4D4DC] underline-offset-4 hover:decoration-[#141416]"
               >
-                Team verwalten
+                Manage team
               </Link>
             </div>
           ) : (
@@ -136,7 +136,7 @@ export function AccessPanel({
                           <Checkbox
                             checked={checked}
                             onChange={() => toggleMember(translator.id)}
-                            aria-label={`${translator.name} auswählen`}
+                            aria-label={`Select ${translator.name}`}
                           />
                         </span>
                         <div className="min-w-0">
@@ -159,7 +159,7 @@ export function AccessPanel({
 
       <div className="flex items-center justify-end">
         <Button variant="primary" size="sm" onClick={handleSave} disabled={pending || !isDirty}>
-          {pending ? "Speichere …" : "Zugriff speichern"}
+          {pending ? "Saving…" : "Save access"}
         </Button>
       </div>
     </section>

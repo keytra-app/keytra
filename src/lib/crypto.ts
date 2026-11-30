@@ -7,7 +7,7 @@ const TAG_BYTES = 16;
 const MIN_SECRET_LENGTH = 16;
 
 export const ENCRYPTION_NOT_CONFIGURED =
-  "Verschlüsselung nicht konfiguriert: ENCRYPTION_KEY oder AUTH_SECRET (mind. 16 Zeichen) setzen.";
+  "Encryption is not configured: set ENCRYPTION_KEY or AUTH_SECRET (at least 16 characters).";
 
 function readMasterSecret(): string | null {
   const secret = process.env.ENCRYPTION_KEY || process.env.AUTH_SECRET || "";
@@ -35,12 +35,12 @@ export function encryptSecret(plaintext: string): string {
 export function decryptSecret(payload: string): string {
   const [version, ivB64, tagB64, cipherB64, ...rest] = payload.split(":");
   if (version !== VERSION || !ivB64 || !tagB64 || cipherB64 === undefined || rest.length > 0) {
-    throw new Error("Ungültiges Format des verschlüsselten Secrets.");
+    throw new Error("Invalid encrypted secret format.");
   }
   const iv = Buffer.from(ivB64, "base64");
   const tag = Buffer.from(tagB64, "base64");
   if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES) {
-    throw new Error("Ungültiges Format des verschlüsselten Secrets.");
+    throw new Error("Invalid encrypted secret format.");
   }
   const decipher = createDecipheriv("aes-256-gcm", masterKey(), iv, { authTagLength: TAG_BYTES });
   decipher.setAuthTag(tag);
@@ -51,7 +51,7 @@ export function decryptSecret(payload: string): string {
     ]).toString("utf8");
   } catch {
     throw new Error(
-      "Secret konnte nicht entschlüsselt werden (manipuliert oder falscher ENCRYPTION_KEY/AUTH_SECRET).",
+      "Secret could not be decrypted (tampered with, or wrong ENCRYPTION_KEY/AUTH_SECRET).",
     );
   }
 }

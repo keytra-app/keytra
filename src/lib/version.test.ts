@@ -71,8 +71,6 @@ describe("checkForUpdate", () => {
       latestVersion: "1.1.0",
       updateAvailable: true,
       releaseUrl: release.html_url,
-      releaseNotes: release.body,
-      publishedAt: release.published_at,
     });
     expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ "User-Agent": "keytra/1.0.0" });
   });

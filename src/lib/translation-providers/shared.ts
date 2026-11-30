@@ -39,24 +39,23 @@ export async function postJson(
       cache: "no-store",
     });
   } catch (error) {
-    if (timeout.aborted)
-      throw new TranslationProviderError("Zeitüberschreitung beim Provider (30 s).");
-    if (signal?.aborted) throw new TranslationProviderError("Übersetzung abgebrochen.");
+    if (timeout.aborted) throw new TranslationProviderError("Provider request timed out (30 s).");
+    if (signal?.aborted) throw new TranslationProviderError("Translation cancelled.");
     throw new TranslationProviderError(
-      `Provider nicht erreichbar: ${error instanceof Error ? error.message : String(error)}`,
+      `Provider unreachable: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   const text = await res.text();
   if (!res.ok) {
     throw new TranslationProviderError(
-      `Provider-Fehler ${res.status}: ${text.slice(0, 300) || res.statusText}`,
+      `Provider error ${res.status}: ${text.slice(0, 300) || res.statusText}`,
       res.status,
     );
   }
   try {
     return JSON.parse(text);
   } catch {
-    throw new TranslationProviderError("Provider lieferte kein gültiges JSON.");
+    throw new TranslationProviderError("Provider returned invalid JSON.");
   }
 }
 
@@ -91,15 +90,15 @@ export function parseLlmResult(raw: string, entries: TranslationEntry[]): Map<st
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start === -1 || end < start)
-    throw new TranslationProviderError("Modell lieferte kein JSON-Objekt.");
+    throw new TranslationProviderError("Model returned no JSON object.");
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw.slice(start, end + 1));
   } catch {
-    throw new TranslationProviderError("Modell lieferte ungültiges JSON.");
+    throw new TranslationProviderError("Model returned invalid JSON.");
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new TranslationProviderError("Modell lieferte kein JSON-Objekt.");
+    throw new TranslationProviderError("Model returned no JSON object.");
   }
 
   const answers = parsed as Record<string, unknown>;

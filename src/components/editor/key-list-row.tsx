@@ -2,9 +2,9 @@ import type { EditorKeyItem, EditorTranslationStatus } from "@/lib/editor/querie
 import { type Drafts, getKeyStatus, hasUnsavedDraft } from "./key-status";
 
 const STATUS_DOT: Record<EditorTranslationStatus, { className: string; title: string }> = {
-  translated: { className: "bg-[#1B7A43]", title: "Übersetzt" },
-  outdated: { className: "bg-[#D99B26]", title: "Veraltet" },
-  untranslated: { className: "bg-[#1D63D6]", title: "Fehlend" },
+  translated: { className: "bg-[#1B7A43]", title: "Translated" },
+  outdated: { className: "bg-[#D99B26]", title: "Outdated" },
+  untranslated: { className: "bg-[#1D63D6]", title: "Missing" },
 };
 
 export function KeyListRow({
@@ -67,9 +67,9 @@ export function KeyListRow({
           {isDirty && (
             <span
               className="shrink-0 rounded bg-[#EFEFF3] px-1 py-0.5 text-[9px] leading-none font-medium text-[#52525B]"
-              title="Ungespeicherte Änderung"
+              title="Unsaved change"
             >
-              Entwurf
+              Draft
             </span>
           )}
         </div>
@@ -78,7 +78,7 @@ export function KeyListRow({
             showingSourceFallback ? "text-[#8E8E98]" : "text-[#71717A]"
           }`}
         >
-          {previewText || <span className="text-[#A1A1AA] italic">(leer)</span>}
+          {previewText || <span className="text-[#A1A1AA] italic">(empty)</span>}
         </p>
       </div>
     </button>

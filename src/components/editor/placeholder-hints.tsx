@@ -17,7 +17,7 @@ export function PlaceholderChips({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-0.5 text-[11px] font-medium text-[#8E8E98]">Platzhalter:</span>
+      <span className="mr-0.5 text-[11px] font-medium text-[#8E8E98]">Placeholders:</span>
       {placeholders.map((token) => {
         const isMissing = missing.has(token);
         return (
@@ -26,7 +26,7 @@ export function PlaceholderChips({
             type="button"
             onMouseDown={keepFocus}
             onClick={() => onInsert(token)}
-            title={`„${token}“ an Cursor-Position einfügen`}
+            title={`Insert “${token}” at cursor`}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#E4E4EA] bg-white px-2 py-0.5 font-mono text-[11px] text-[#141416] shadow-[0_1px_1px_rgba(20,20,22,0.02)] transition-colors hover:border-[#141416] hover:bg-[#FAFAFC]"
           >
             {!isMissing && <CheckIcon className="h-2.5 w-2.5 text-[#1B7A43]" />}
@@ -55,8 +55,8 @@ export function MissingPlaceholderWarning({
       <div className="min-w-0 flex-1 leading-relaxed">
         <span>
           {missing.length === 1
-            ? "Fehlender Platzhalter in der Übersetzung: "
-            : "Fehlende Platzhalter in der Übersetzung: "}
+            ? "Missing placeholder in translation: "
+            : "Missing placeholders in translation: "}
         </span>
         <span className="inline-flex flex-wrap items-center gap-1">
           {missing.map((token) => (
@@ -65,7 +65,7 @@ export function MissingPlaceholderWarning({
               type="button"
               onMouseDown={keepFocus}
               onClick={() => onInsert(token)}
-              title={`„${token}“ einfügen`}
+              title={`Insert “${token}”`}
               className="cursor-pointer rounded border border-[#E7C666] bg-white/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#9A6300] transition-colors hover:border-[#9A6300] hover:bg-white"
             >
               {token}

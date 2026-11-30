@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { KeyUpdate } from "@/components/keys/key-modals";
 import { useToast } from "@/components/ui/toast";
+import type { TranslationState } from "@/db/schema";
 import { saveTranslationAction } from "@/lib/editor/actions";
 import type { EditorKeyItem, EditorPageData, SourceKey } from "@/lib/editor/queries";
 import type { SavedMachineTranslation } from "@/lib/translation/shared";
@@ -81,7 +82,7 @@ export function useEditorKeys(data: EditorPageData) {
           );
         })
         .catch(() => {
-          if (isLatest()) rollback("Speichern fehlgeschlagen. Bitte erneut versuchen.");
+          if (isLatest()) rollback("Saving failed. Please try again.");
         })
         .finally(() => setPendingSaves((n) => Math.max(0, n - 1)));
     },
@@ -113,7 +114,7 @@ export function useEditorKeys(data: EditorPageData) {
   );
 
   function addKey(created: SourceKey): EditorKeyItem {
-    const item: EditorKeyItem = { ...created, translation: null, references: [] };
+    const item: EditorKeyItem = { ...created, translation: null, references: [], suggestion: null };
     setKeys((prev) => sortKeys([...prev, item]));
     return item;
   }
@@ -129,6 +130,19 @@ export function useEditorKeys(data: EditorPageData) {
           : k.translation,
       references: sourceChanged ? [] : k.references,
     }));
+  }
+
+  /** Mirrors a restored translation of the active locale; null means it was removed. */
+  function applyRestoredTranslation(keyId: string, state: TranslationState | null) {
+    patchKey(keyId, (k) => ({
+      ...k,
+      translation: state && {
+        ...state,
+        updatedAt: new Date().toISOString(),
+        updatedByName: data.user.name,
+      },
+    }));
+    discardDraft(keyId);
   }
 
   function setDescription(keyId: string, description: string | null) {
@@ -150,6 +164,7 @@ export function useEditorKeys(data: EditorPageData) {
     applyMachineTranslations,
     addKey,
     applyKeyUpdate,
+    applyRestoredTranslation,
     setDescription,
     removeKey,
   };

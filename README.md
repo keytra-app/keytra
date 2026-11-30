@@ -13,8 +13,10 @@ Minimalist, self-hosted, open-source localization platform. An alternative to Cr
 
 - **Keyboard-driven UI:** clean light interface; search, save and move between keys without the mouse.
 - **JSON-first:** import, export, push and pull nested or flat JSON. Namespaces, placeholder checks (`{name}`, `{{name}}`, `%s`, `$1`, …), and translations marked `outdated` when the source text changes.
-- **Zero-SMTP auth:** first admin via `/setup`, everyone else via single-use invite links (valid for 7 days). Roles `admin` and `translator`, per-project translator access.
-- **BYOK machine translation:** OpenAI-compatible APIs (OpenAI, OpenRouter, Ollama, …), Anthropic, Gemini and DeepL. Per key, per selection or per locale. Provider keys are stored AES-256-GCM-encrypted and never sent back to the browser.
+- **Zero-SMTP auth:** first admin via `/setup`, everyone else via single-use invite links (valid for 7 days). Forgotten passwords: admins create a single-use reset link (valid for 24 hours). Everyone can change name and password under **Profile**. Login is rate-limited (10 failures per email and IP, 50 per email, per 15 minutes). Roles `admin` and `translator`, per-project translator access.
+- **BYOK machine translation:** OpenAI-compatible APIs (OpenAI, OpenRouter, Ollama, …), Anthropic, Gemini and DeepL. Per key, per selection, per locale, or straight from CI on push. Unreviewed machine output has its own editor filter. Provider keys are stored AES-256-GCM-encrypted and never sent back to the browser.
+- **Reuse:** if the same source text is already translated in another key, the editor offers it with one click.
+- **Webhook:** optional per-project URL that gets a `POST` at most every 5 minutes after translations change, e.g. to start a CI pull.
 - **Update checker:** admins see the running version and a hint when a newer release exists. Opt out with `DISABLE_UPDATE_CHECK=true`.
 - **Ecosystem:** [`@keytra/react`](https://github.com/keytra-app/keytra-react) SDK and CLI, [`keytra-app/keytra-action@1`](https://github.com/keytra-app/keytra-action) for GitHub Actions, and a REST API.
 
@@ -27,8 +29,6 @@ Editor shortcuts (`Ctrl` instead of `⌘` on Windows and Linux):
 | `Alt+↑` / `Alt+↓` | Previous / next key |
 | `⌘⇧T` | Machine-translate the current key (needs a configured provider) |
 | `/` | Quick actions (outside input fields) |
-
-> The web interface is currently available in German only.
 
 ## Quickstart (Docker Compose)
 
@@ -216,14 +216,18 @@ Send the key as `Authorization: Bearer ktr_…`.
 
 | Endpoint | Description | Query parameters (first value is the default) |
 |---|---|---|
-| `POST /api/v1/projects/:slug/push` | Sync source texts from a nested or flat JSON body (max. 10 MB) | `namespace=default`, `prune=false\|true` |
-| `GET /api/v1/projects/:slug/pull/:locale` | Download translations as JSON | `namespace=default`, `format=nested\|flat`, `fallback=source\|empty` |
+| `POST /api/v1/projects/:slug/push` | Sync source texts from a nested or flat JSON body (max. 10 MB) | `namespace=default`, `prune=false\|true`, `translate=none\|missing` |
+| `GET /api/v1/projects/:slug/pull/:locale` | Download translations as JSON. `namespace=*` returns every namespace as `{ "<namespace>": {…} }` | `namespace=default`, `format=nested\|flat`, `fallback=source\|empty` |
 | `GET /api/v1/projects/:slug/status` | Progress per target locale | none |
 | `GET /api/health` | App and database health (no auth) | none |
 | `GET /api/system/version` | Running and latest version (admin session, not API key) | `refresh=1` skips the cache |
 
 > [!WARNING]
 > `prune=true` deletes keys of the namespace that are missing in the payload, including their translations.
+
+`translate=missing` fills translations of the namespace that are missing in a target locale with the default provider, after the sync and in the same request (max. 500 per request; the rest stays missing for the next run). The response then has `translated: { translated, failed, limited, error? }`. Without a default provider, `error` says so and nothing is translated. `*` is reserved and can't be used as a namespace name.
+
+Webhook payload: `{ "event": "translations.changed", "project": "<slug>" }`. It is sent at most once per 5 minutes per project, after translations change through the editor, import, push or machine translation (not after source-only pushes).
 
 Errors are JSON `{ "error": "…" }` with status `400` (invalid input), `401` (missing or wrong API key), `404` (unknown locale) or `413` (body over 10 MB).
 

@@ -11,10 +11,10 @@ import type { FormState } from "@/lib/action-result";
 // would arrive in Server Components as client references, not objects.
 const FIELDS = {
   name: { label: "Name", type: "text", autoComplete: "name" },
-  email: { label: "E-Mail", type: "email", autoComplete: "email" },
-  password: { label: "Passwort", type: "password", autoComplete: "current-password" },
+  email: { label: "Email", type: "email", autoComplete: "email" },
+  password: { label: "Password", type: "password", autoComplete: "current-password" },
   "new-password": {
-    label: "Passwort (min. 8 Zeichen)",
+    label: "Password (min. 8 characters)",
     type: "password",
     autoComplete: "new-password",
   },

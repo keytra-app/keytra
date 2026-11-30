@@ -58,7 +58,7 @@ export function InlineDescription({
         return;
       }
       onDescriptionSaved(item.id, res.description);
-      toast("Beschreibung gespeichert.");
+      toast("Description saved.");
       cancelEditing();
     });
   }
@@ -70,7 +70,7 @@ export function InlineDescription({
   if (!isAdmin) {
     return (
       <div className="border-t border-[#F0F0F4] bg-[#FAFAFC]/70 px-4 py-3">
-        <p className="text-[11px] font-medium text-[#8E8E98]">Beschreibung</p>
+        <p className="text-[11px] font-medium text-[#8E8E98]">Description</p>
         <p className="mt-1 text-xs leading-relaxed whitespace-pre-wrap text-[#52525B]">
           {item.description}
         </p>
@@ -82,8 +82,8 @@ export function InlineDescription({
     return (
       <div className="space-y-2.5 border-t border-[#ECECF0] bg-[#FAFAFC] px-4 py-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-[#52525B]">Beschreibung / Kontext</span>
-          <span className="text-[10px] text-[#8E8E98]">Esc Abbrechen · ⌘↵ Speichern</span>
+          <span className="text-[11px] font-medium text-[#52525B]">Description / context</span>
+          <span className="text-[10px] text-[#8E8E98]">Esc Cancel · ⌘↵ Save</span>
         </div>
         <Textarea
           ref={inputRef}
@@ -101,16 +101,16 @@ export function InlineDescription({
               saveDescription();
             }
           }}
-          placeholder="Hinweis für Übersetzer hinzufügen …"
+          placeholder="Add a note for translators…"
           maxLength={1000}
           className="text-xs"
         />
         <div className="flex items-center justify-end gap-1.5">
           <Button variant="ghost" size="xs" onClick={cancelEditing} disabled={pending}>
-            Abbrechen
+            Cancel
           </Button>
           <Button variant="primary" size="xs" onClick={saveDescription} disabled={pending}>
-            {pending ? "Speichere …" : "Speichern"}
+            {pending ? "Saving…" : "Save"}
           </Button>
         </div>
       </div>
@@ -124,14 +124,14 @@ export function InlineDescription({
       className="group flex w-full cursor-pointer items-start justify-between gap-3 border-t border-[#F0F0F4] bg-[#FAFAFC]/60 px-4 py-3 text-left transition-colors hover:bg-[#F4F4F6]/80"
     >
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium text-[#8E8E98]">Beschreibung</p>
+        <p className="text-[11px] font-medium text-[#8E8E98]">Description</p>
         {item.description ? (
           <p className="mt-0.5 text-xs leading-relaxed whitespace-pre-wrap text-[#52525B]">
             {item.description}
           </p>
         ) : (
           <p className="mt-0.5 text-xs text-[#9A9AA6] transition-colors group-hover:text-[#52525B]">
-            Entwickler-Beschreibung oder Kontext hinzufügen …
+            Add a developer description or context…
           </p>
         )}
       </div>

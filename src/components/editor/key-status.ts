@@ -1,6 +1,7 @@
 import type { EditorKeyItem, EditorTranslationStatus } from "@/lib/editor/queries";
 
-export type KeyFilter = "all" | EditorTranslationStatus;
+/** "machine": translated, but untouched machine output (still to be reviewed). */
+export type KeyFilter = "all" | EditorTranslationStatus | "machine";
 
 export type Drafts = Record<string, string>;
 
@@ -18,9 +19,21 @@ export function sortKeys(list: EditorKeyItem[]): EditorKeyItem[] {
   );
 }
 
+export const isUnreviewedMachine = (item: EditorKeyItem) =>
+  getKeyStatus(item) === "translated" && Boolean(item.translation?.isMachineTranslated);
+
+export function matchesFilter(item: EditorKeyItem, filter: KeyFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "machine") return isUnreviewedMachine(item);
+  return getKeyStatus(item) === filter;
+}
+
 export function countByStatus(items: EditorKeyItem[]): Record<KeyFilter, number> {
-  const counts = { all: items.length, untranslated: 0, outdated: 0, translated: 0 };
-  for (const item of items) counts[getKeyStatus(item)]++;
+  const counts = { all: items.length, untranslated: 0, outdated: 0, translated: 0, machine: 0 };
+  for (const item of items) {
+    counts[getKeyStatus(item)]++;
+    if (isUnreviewedMachine(item)) counts.machine++;
+  }
   return counts;
 }
 

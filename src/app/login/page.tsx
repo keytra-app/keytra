@@ -9,10 +9,10 @@ export default async function LoginPage() {
 
   return (
     <AuthForm
-      title="Anmelden"
+      title="Sign in"
       action={loginAction}
       fields={["email", "password"]}
-      submitLabel="Anmelden"
+      submitLabel="Sign in"
     />
   );
 }

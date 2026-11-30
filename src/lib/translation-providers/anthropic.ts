@@ -8,7 +8,7 @@ const ANTHROPIC_VERSION = "2023-06-01";
 type MessagesResponse = { content?: { type: string; text?: string }[] };
 
 export function createAnthropicAdapter(config: ProviderConfig): TranslationProviderAdapter {
-  if (!config.apiKey) throw new TranslationProviderError("Anthropic benötigt einen API-Key.");
+  if (!config.apiKey) throw new TranslationProviderError("Anthropic requires an API key.");
   const url = `${trimSlash(config.baseUrl || ANTHROPIC_DEFAULT_BASE_URL)}/messages`;
   const headers = { "x-api-key": config.apiKey, "anthropic-version": ANTHROPIC_VERSION };
 
@@ -31,7 +31,7 @@ export function createAnthropicAdapter(config: ProviderConfig): TranslationProvi
           .filter((block) => block.type === "text")
           .map((block) => block.text ?? "")
           .join("");
-        if (!text) throw new TranslationProviderError("Leere Modellantwort.");
+        if (!text) throw new TranslationProviderError("Empty model response.");
         return text;
       }),
   };

@@ -7,8 +7,8 @@ import {
   countByStatus,
   currentValue,
   type Drafts,
-  getKeyStatus,
   type KeyFilter,
+  matchesFilter,
 } from "./key-status";
 
 function matchesSearch(item: EditorKeyItem, query: string, drafts: Drafts) {
@@ -46,7 +46,7 @@ export function useKeyFilters(keys: EditorKeyItem[], drafts: Drafts) {
   const counts = useMemo(() => countByStatus(scopedKeys), [scopedKeys]);
 
   const filteredKeys = useMemo(
-    () => (filter === "all" ? scopedKeys : scopedKeys.filter((k) => getKeyStatus(k) === filter)),
+    () => scopedKeys.filter((k) => matchesFilter(k, filter)),
     [scopedKeys, filter],
   );
 

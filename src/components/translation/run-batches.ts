@@ -49,7 +49,7 @@ export async function runBatches(
     } catch (error) {
       if (signal.aborted) break;
       summary.failed += batch.length;
-      const message = error instanceof Error ? error.message : "Unbekannter Fehler.";
+      const message = error instanceof Error ? error.message : "Unknown error.";
       if (!summary.errors.includes(message)) summary.errors.push(message);
       failuresInRow++;
     }

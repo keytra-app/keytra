@@ -13,13 +13,13 @@ import { formatPercentage } from "@/lib/i18n/locales";
 import type { TranslateMode } from "@/lib/translation/shared";
 
 const SHORTCUTS = [
-  { label: "Speichern & weiter", keys: ["⌘", "↵"] },
-  { label: "Vorheriger Key", keys: ["Alt", "↑"] },
-  { label: "Nächster Key", keys: ["Alt", "↓"] },
-  { label: "Keys durchsuchen", keys: ["⌘", "K"] },
+  { label: "Save & next", keys: ["⌘", "↵"] },
+  { label: "Previous key", keys: ["Alt", "↑"] },
+  { label: "Next key", keys: ["Alt", "↓"] },
+  { label: "Search keys", keys: ["⌘", "K"] },
 ] as const;
 
-const TRANSLATE_SHORTCUT = { label: "Automatisch übersetzen", keys: ["⌘", "⇧", "T"] } as const;
+const TRANSLATE_SHORTCUT = { label: "Auto-translate", keys: ["⌘", "⇧", "T"] } as const;
 
 export function EditorHeader({
   projectName,
@@ -101,12 +101,12 @@ export function EditorHeader({
       <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
         <Link
           href={`/projects/${projectSlug}`}
-          aria-label="Zurück zum Projekt"
-          title="Zurück zur Projekt-Übersicht"
+          aria-label="Back to project"
+          title="Back to project overview"
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[#71717A] transition-colors hover:bg-[#F4F4F6] hover:text-[#141416]"
         >
           <ArrowLeftIcon className="h-3.5 w-3.5" />
-          <span className="hidden xl:inline">Projekt</span>
+          <span className="hidden xl:inline">Project</span>
         </Link>
 
         <span className="h-4 w-px shrink-0 bg-[#ECECF0]" aria-hidden="true" />
@@ -129,7 +129,7 @@ export function EditorHeader({
         <div ref={localeMenuRef} className="relative shrink-0">
           <button
             type="button"
-            aria-label="Zielsprache wechseln"
+            aria-label="Switch target language"
             aria-haspopup="listbox"
             aria-expanded={localeMenuOpen}
             onClick={() => setLocaleMenuOpen((prev) => !prev)}
@@ -156,11 +156,11 @@ export function EditorHeader({
           {localeMenuOpen && (
             <div
               role="listbox"
-              aria-label="Zielsprachen"
+              aria-label="Target languages"
               className="absolute left-0 z-40 mt-1.5 w-64 overflow-hidden rounded-xl border border-[#E8E8EC] bg-white p-1 shadow-[var(--shadow-floating)]"
             >
               <div className="flex items-center justify-between px-2.5 pt-1.5 pb-1 text-[10px] font-medium tracking-[0.04em] text-[#8E8E98] uppercase">
-                <span>Zielsprache</span>
+                <span>Target language</span>
                 <span className="font-mono normal-case">Source: {sourceLocale}</span>
               </div>
 
@@ -221,8 +221,8 @@ export function EditorHeader({
       {/* Center: Compact Live Progress with TickGauge */}
       <div
         className="flex shrink-0 items-center justify-center gap-2.5 rounded-lg border border-[#ECECF0] bg-[#FAFAFC] px-2.5 py-1.5"
-        title={`${translatedCount} von ${totalCount} übersetzt (${formatPercent(totalCount > 0 ? activePercent : null)})${
-          outdatedCount > 0 ? ` · ${outdatedCount} veraltet` : ""
+        title={`${translatedCount} of ${totalCount} translated (${formatPercent(totalCount > 0 ? activePercent : null)})${
+          outdatedCount > 0 ? ` · ${outdatedCount} outdated` : ""
         }`}
       >
         <div className="hidden w-20 sm:block">
@@ -231,14 +231,14 @@ export function EditorHeader({
             ticks={20}
             height={10}
             showPointer={false}
-            label={`${translatedCount} von ${totalCount} übersetzt`}
+            label={`${translatedCount} of ${totalCount} translated`}
           />
         </div>
         <span className="text-xs text-[#71717A] tabular-nums">
           <span className="font-mono font-semibold text-[#141416]">{translatedCount}</span>
           <span className="mx-0.5 text-[#B4B4BE]">/</span>
           <span className="font-mono text-[#52525B]">{totalCount}</span>
-          <span className="ml-1 hidden md:inline">übersetzt</span>
+          <span className="ml-1 hidden md:inline">translated</span>
         </span>
       </div>
 
@@ -250,7 +250,7 @@ export function EditorHeader({
             className="hidden items-center gap-1.5 text-[11px] font-medium text-[#8E8E98] lg:inline-flex"
           >
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#141416]" />
-            <span>Speichert …</span>
+            <span>Saving…</span>
           </span>
         )}
 
@@ -265,7 +265,7 @@ export function EditorHeader({
         {isAdmin && (
           <Button variant="primary" size="sm" onClick={onOpenCreateKey}>
             <PlusIcon className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Neuer Key</span>
+            <span className="hidden sm:inline">New key</span>
           </Button>
         )}
 
@@ -277,7 +277,7 @@ export function EditorHeader({
         >
           <button
             type="button"
-            aria-label="Tastenkürzel anzeigen"
+            aria-label="Show keyboard shortcuts"
             aria-expanded={showShortcuts}
             onClick={() => setShortcutsPinned((prev) => !prev)}
             className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border text-xs font-semibold transition-colors ${
@@ -296,7 +296,7 @@ export function EditorHeader({
                 className="w-64 rounded-xl border border-[#E8E8EC] bg-white p-3 shadow-[var(--shadow-floating)]"
               >
                 <p className="mb-2 text-[10px] font-semibold tracking-[0.04em] text-[#8E8E98] uppercase">
-                  Tastenkürzel
+                  Keyboard shortcuts
                 </p>
                 <div className="space-y-1.5">
                   {[...SHORTCUTS, ...(onAutoTranslate ? [TRANSLATE_SHORTCUT] : [])].map(
@@ -321,8 +321,8 @@ export function EditorHeader({
                   )}
                 </div>
                 <p className="mt-2.5 border-t border-[#F0F0F4] pt-2 text-[11px] text-[#8E8E98]">
-                  Unter Windows/Linux <span className="font-mono text-[#52525B]">Strg</span> statt{" "}
-                  <span className="font-mono text-[#52525B]">⌘</span>
+                  On Windows/Linux use <span className="font-mono text-[#52525B]">Ctrl</span>{" "}
+                  instead of <span className="font-mono text-[#52525B]">⌘</span>
                 </p>
               </div>
             </div>

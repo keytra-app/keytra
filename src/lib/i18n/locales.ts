@@ -4,18 +4,18 @@ export type LocaleOption = {
 };
 
 export const COMMON_LOCALES: readonly LocaleOption[] = [
-  { code: "de", name: "Deutsch" },
-  { code: "en", name: "Englisch" },
-  { code: "fr", name: "Französisch" },
-  { code: "es", name: "Spanisch" },
-  { code: "it", name: "Italienisch" },
-  { code: "pl", name: "Polnisch" },
-  { code: "tr", name: "Türkisch" },
-  { code: "pt-BR", name: "Portugiesisch (Brasilien)" },
-  { code: "nl", name: "Niederländisch" },
-  { code: "ja", name: "Japanisch" },
-  { code: "ko", name: "Koreanisch" },
-  { code: "zh-CN", name: "Chinesisch (Vereinfacht)" },
+  { code: "de", name: "German" },
+  { code: "en", name: "English" },
+  { code: "fr", name: "French" },
+  { code: "es", name: "Spanish" },
+  { code: "it", name: "Italian" },
+  { code: "pl", name: "Polish" },
+  { code: "tr", name: "Turkish" },
+  { code: "pt-BR", name: "Portuguese (Brazil)" },
+  { code: "nl", name: "Dutch" },
+  { code: "ja", name: "Japanese" },
+  { code: "ko", name: "Korean" },
+  { code: "zh-CN", name: "Chinese (Simplified)" },
 ] as const;
 
 const LOCALE_CODE_RE = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/;
@@ -33,7 +33,7 @@ export function resolveLocaleName(code: string, customName?: string): string {
   if (preset) return preset.name;
 
   try {
-    const dn = new Intl.DisplayNames(["de"], { type: "language" });
+    const dn = new Intl.DisplayNames(["en"], { type: "language" });
     const display = dn.of(code);
     if (display) return display;
   } catch {

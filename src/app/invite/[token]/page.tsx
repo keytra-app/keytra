@@ -12,11 +12,11 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   if (!role) {
     return (
       <AuthCard
-        title="Einladung ungültig"
-        description="Der Link ist abgelaufen, wurde widerrufen oder bereits genutzt."
+        title="Invalid invite"
+        description="This link has expired, was revoked or has already been used."
       >
         <Link href="/login" className={buttonClasses({ size: "md", className: "w-full" })}>
-          Zur Anmeldung
+          Back to sign in
         </Link>
       </AuthCard>
     );
@@ -24,11 +24,11 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
 
   return (
     <AuthForm
-      title="Einladung annehmen"
-      description={`Du wirst als ${role === "admin" ? "Admin" : "Übersetzer"} angelegt.`}
+      title="Accept invite"
+      description={`You’ll join as ${role === "admin" ? "an admin" : "a translator"}.`}
       action={acceptInviteAction.bind(null, token)}
       fields={["name", "email", "new-password"]}
-      submitLabel="Account erstellen"
+      submitLabel="Create account"
     />
   );
 }

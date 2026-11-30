@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { AvatarUploader, sendAvatar } from "@/components/ui/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { PlusIcon } from "@/components/ui/icons";
 import { FieldLabel, Input, Select, Textarea } from "@/components/ui/input";
 import { Modal, ModalActions } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import type { AvatarColor } from "@/lib/avatar-colors";
 import { COMMON_LOCALES, slugify } from "@/lib/i18n/locales";
 import { createProjectAction } from "@/lib/projects/actions";
 
@@ -25,6 +27,9 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
   const [selectedLocale, setSelectedLocale] = useState("en");
   const [customLocale, setCustomLocale] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Uploaded after the project exists; the avatar route needs its slug.
+  const [image, setImage] = useState<Blob | null>(null);
+  const [color, setColor] = useState<AvatarColor>("zinc");
 
   function reset() {
     setName("");
@@ -34,6 +39,8 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
     setSelectedLocale("en");
     setCustomLocale("");
     setError(null);
+    setImage(null);
+    setColor("zinc");
   }
 
   function handleClose() {
@@ -69,7 +76,12 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
         return;
       }
 
-      toast(`Projekt „${result.slug}“ erstellt.`);
+      const avatarError = await sendAvatar(
+        `/api/projects/${encodeURIComponent(result.slug)}/avatar`,
+        { image, color },
+      );
+      if (avatarError) toast(`Project created, but the avatar failed: ${avatarError}`, "error");
+      else toast(`Project “${result.slug}” created.`);
       reset();
       onClose();
       router.push(`/projects/${result.slug}`);
@@ -81,17 +93,36 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
     <Modal
       open={open}
       onClose={handleClose}
-      title="Neues Projekt"
-      description="Lege ein neues Übersetzungsprojekt mit Ausgangssprache an."
+      title="New project"
+      description="Create a translation project with a source language."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        <AvatarUploader
+          src={null}
+          name={name}
+          color={color}
+          disabled={pending}
+          onImage={async (next) => {
+            setImage(next);
+            return null;
+          }}
+          onRemove={async () => {
+            setImage(null);
+            return null;
+          }}
+          onColor={async (next) => {
+            setColor(next);
+            return null;
+          }}
+        />
+
         <div className="space-y-1.5">
           <FieldLabel htmlFor="project-name">Name</FieldLabel>
           <Input
             id="project-name"
             value={name}
             onChange={(e) => handleNameChange(e.target.value)}
-            placeholder="z. B. Web App"
+            placeholder="e.g. Web App"
             maxLength={100}
             required
             autoFocus
@@ -99,7 +130,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
         </div>
 
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="project-slug" hint="URL & API-Pfad">
+          <FieldLabel htmlFor="project-slug" hint="URL & API path">
             Slug
           </FieldLabel>
           <Input
@@ -117,7 +148,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
         </div>
 
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="project-source-locale">Ausgangssprache (Source-Locale)</FieldLabel>
+          <FieldLabel htmlFor="project-source-locale">Source language</FieldLabel>
           <Select
             id="project-source-locale"
             mono
@@ -129,14 +160,14 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
                 {loc.code} — {loc.name}
               </option>
             ))}
-            <option value={CUSTOM_LOCALE_VALUE}>Eigener ISO-Code …</option>
+            <option value={CUSTOM_LOCALE_VALUE}>Custom ISO code…</option>
           </Select>
           {selectedLocale === CUSTOM_LOCALE_VALUE && (
             <Input
               mono
               value={customLocale}
               onChange={(e) => setCustomLocale(e.target.value)}
-              placeholder="z. B. de-CH, en-GB"
+              placeholder="e.g. de-CH, en-GB"
               maxLength={20}
               required
               className="mt-2"
@@ -146,14 +177,14 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
 
         <div className="space-y-1.5">
           <FieldLabel htmlFor="project-description" hint="Optional">
-            Beschreibung
+            Description
           </FieldLabel>
           <Textarea
             id="project-description"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Kurze Notiz zum Projekt oder Repository"
+            placeholder="Short note about the project or repository"
             maxLength={500}
           />
         </div>
@@ -162,10 +193,10 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
 
         <ModalActions>
           <Button variant="ghost" onClick={handleClose} disabled={pending}>
-            Abbrechen
+            Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={pending}>
-            {pending ? "Erstelle …" : "Projekt anlegen"}
+            {pending ? "Creating…" : "Create project"}
           </Button>
         </ModalActions>
       </form>
@@ -180,7 +211,7 @@ export function CreateProjectModalButton() {
     <>
       <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
         <PlusIcon className="h-3.5 w-3.5" />
-        <span>Neues Projekt</span>
+        <span>New project</span>
       </Button>
 
       <CreateProjectModal open={open} onClose={() => setOpen(false)} />

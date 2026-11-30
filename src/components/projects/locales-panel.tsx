@@ -17,10 +17,10 @@ import type { LocaleProgress } from "@/lib/projects/progress";
 import type { TranslateMode } from "@/lib/translation/shared";
 
 function getLocaleStatus(locale: LocaleProgress): { label: string; variant: BadgeVariant } {
-  if (locale.total === 0) return { label: "Leer", variant: "neutral" };
-  if (locale.outdated > 0) return { label: "Veraltet", variant: "outdated" };
+  if (locale.total === 0) return { label: "Empty", variant: "neutral" };
+  if (locale.outdated > 0) return { label: "Outdated", variant: "outdated" };
   if (locale.missing > 0) return { label: "In Arbeit", variant: "info" };
-  return { label: "Vollständig", variant: "success" };
+  return { label: "Complete", variant: "success" };
 }
 
 export function LocalesPanel({
@@ -58,7 +58,7 @@ export function LocalesPanel({
         toast(result.error, "error");
         return;
       }
-      toast(`Sprache „${target.code}“ entfernt.`);
+      toast(`Language “${target.code}” removed.`);
       setLocaleToRemove(null);
       router.refresh();
     });
@@ -69,17 +69,17 @@ export function LocalesPanel({
       {locales.length === 0 ? (
         <EmptyState
           icon={<GlobeIcon className="h-4.5 w-4.5" />}
-          title="Noch keine Zielsprachen"
+          title="No target languages yet"
           description={
             isAdmin
-              ? `Lege mindestens eine Zielsprache für die Ausgangssprache ${sourceLocale} an, um mit dem Übersetzen zu starten.`
-              : "Ein Administrator hat für dieses Projekt noch keine Zielsprachen angelegt."
+              ? `Add at least one target language for source language ${sourceLocale} to start translating.`
+              : "An administrator hasn’t added any target languages to this project yet."
           }
         >
           {isAdmin && (
             <Button variant="primary" size="sm" className="mt-1" onClick={onAddLocale}>
               <PlusIcon className="h-3.5 w-3.5" />
-              <span>Sprache hinzufügen</span>
+              <span>Add language</span>
             </Button>
           )}
         </EmptyState>
@@ -88,13 +88,13 @@ export function LocalesPanel({
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#ECECF0] bg-[#FAFAFC]/60 text-[11px] font-medium tracking-[0.04em] text-[#8E8E98] uppercase">
-                <th className="py-2.5 pr-4 pl-5 font-medium sm:pl-7">Sprache</th>
-                <th className="px-4 py-2.5 font-medium">Fortschritt</th>
-                <th className="px-3 py-2.5 text-right font-medium">Übersetzt</th>
-                <th className="px-3 py-2.5 text-right font-medium">Veraltet</th>
-                <th className="px-3 py-2.5 text-right font-medium">Fehlend</th>
+                <th className="py-2.5 pr-4 pl-5 font-medium sm:pl-7">Language</th>
+                <th className="px-4 py-2.5 font-medium">Progress</th>
+                <th className="px-3 py-2.5 text-right font-medium">Translated</th>
+                <th className="px-3 py-2.5 text-right font-medium">Outdated</th>
+                <th className="px-3 py-2.5 text-right font-medium">Missing</th>
                 <th className="px-3 py-2.5 text-right font-medium">Status</th>
-                <th className="py-2.5 pr-5 pl-4 text-right font-medium sm:pr-7">Aktion</th>
+                <th className="py-2.5 pr-5 pl-4 text-right font-medium sm:pr-7">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFEFF3]">
@@ -114,7 +114,7 @@ export function LocalesPanel({
                             {locale.name}
                           </p>
                           <p className="text-[11px] text-[#8E8E98] tabular-nums">
-                            {locale.translated} / {totalKeys} Keys
+                            {locale.translated} / {totalKeys} keys
                           </p>
                         </div>
                       </Link>
@@ -167,15 +167,15 @@ export function LocalesPanel({
                           href={editorHref}
                           className={buttonClasses({ variant: "secondary", size: "xs" })}
                         >
-                          <span>Übersetzen</span>
+                          <span>Translate</span>
                           <ArrowUpRightIcon className="h-3 w-3 text-[#71717A]" />
                         </Link>
                         {isAdmin && (
                           <Button
                             variant="ghost"
                             size="xs"
-                            aria-label={`Sprache ${locale.code} entfernen`}
-                            title="Sprache entfernen"
+                            aria-label={`Remove language ${locale.code}`}
+                            title="Remove language"
                             onClick={() => setLocaleToRemove(locale)}
                             className="px-1.5 text-[#8E8E98] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                           >
@@ -196,14 +196,14 @@ export function LocalesPanel({
         open={Boolean(localeToRemove)}
         onClose={() => setLocaleToRemove(null)}
         onConfirm={handleConfirmRemove}
-        title="Sprache entfernen"
+        title="Remove language"
         description={
           localeToRemove
-            ? `Alle gespeicherten Übersetzungen für ${localeToRemove.name} (${localeToRemove.code}) werden unwiderruflich gelöscht.`
+            ? `All saved translations for ${localeToRemove.name} (${localeToRemove.code}) will be permanently deleted.`
             : undefined
         }
-        confirmLabel="Unwiderruflich entfernen"
-        pendingLabel="Entferne …"
+        confirmLabel="Remove permanently"
+        pendingLabel="Removing…"
         pending={pendingRemove}
       />
     </section>

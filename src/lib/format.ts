@@ -1,23 +1,27 @@
-const relativeTime = new Intl.RelativeTimeFormat("de", { numeric: "auto", style: "short" });
-const date = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
-const dateTime = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
+const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+const dateTime = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  hourCycle: "h23",
+});
 
 const MINUTE = 60;
 const HOUR = 3600;
 const DAY = 86400;
 const MONTH = 30 * DAY;
 
+/** "just now", "4m ago", "3h ago", "2d ago", then the date. */
 export function formatRelativeTime(iso: string, nowMs: number): string {
   const thenMs = new Date(iso).getTime();
   if (Number.isNaN(thenMs)) return "";
 
-  const diffSec = Math.round((thenMs - nowMs) / 1000);
-  const absSec = Math.abs(diffSec);
+  // Slightly future timestamps (clock skew) count as "just now".
+  const sec = Math.round((nowMs - thenMs) / 1000);
 
-  if (absSec < 45) return "gerade eben";
-  if (absSec < HOUR) return relativeTime.format(Math.round(diffSec / MINUTE), "minute");
-  if (absSec < DAY) return relativeTime.format(Math.round(diffSec / HOUR), "hour");
-  if (absSec < MONTH) return relativeTime.format(Math.round(diffSec / DAY), "day");
+  if (sec < 45) return "just now";
+  if (sec < HOUR) return `${Math.max(1, Math.round(sec / MINUTE))}m ago`;
+  if (sec < DAY) return `${Math.floor(sec / HOUR)}h ago`;
+  if (sec < MONTH) return `${Math.floor(sec / DAY)}d ago`;
   return date.format(new Date(thenMs));
 }
 

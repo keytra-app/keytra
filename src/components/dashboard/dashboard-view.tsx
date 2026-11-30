@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import { CreateProjectModal } from "@/components/dashboard/create-project-modal";
-import { getInitials } from "@/components/dashboard/quick-actions-modal";
-import { CreateKeyModal } from "@/components/keys/create-key-modal";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ArrowUpRightIcon, GlobeIcon, KeyIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
+import { ArrowUpRightIcon, GlobeIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
 import { TickGauge } from "@/components/ui/metric-visuals";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { TabButton } from "@/components/ui/tab-button";
@@ -17,6 +16,7 @@ import { formatPercent, formatRelativeTime } from "@/lib/format";
 import { formatPercentage } from "@/lib/i18n/locales";
 import type { LocaleProgress } from "@/lib/projects/progress";
 import type { DashboardProject } from "@/lib/projects/queries";
+import { sumProgress } from "@/lib/projects/totals";
 
 type DashboardTab = "all" | "attention";
 type ProjectStatusKind = "complete" | "in_progress" | "outdated" | "empty";
@@ -35,24 +35,18 @@ type EnrichedProject = {
 };
 
 const STATUS_META: Record<ProjectStatusKind, { label: string; variant: BadgeVariant }> = {
-  complete: { label: "Vollständig", variant: "success" },
-  in_progress: { label: "In Arbeit", variant: "info" },
-  outdated: { label: "Veraltet", variant: "outdated" },
-  empty: { label: "Leer", variant: "neutral" },
+  complete: { label: "Complete", variant: "success" },
+  in_progress: { label: "In progress", variant: "info" },
+  outdated: { label: "Outdated", variant: "outdated" },
+  empty: { label: "Empty", variant: "neutral" },
 };
 
 function enrichProject(project: DashboardProject): EnrichedProject {
-  let translatedSlots = 0;
-  let outdatedSlots = 0;
-  let missingSlots = 0;
-  let totalSlots = 0;
-
-  for (const locale of project.locales) {
-    translatedSlots += locale.translated;
-    outdatedSlots += locale.outdated;
-    missingSlots += locale.missing;
-    totalSlots += locale.total;
-  }
+  const totals = sumProgress(project.locales);
+  const translatedSlots = totals.translated;
+  const outdatedSlots = totals.outdated;
+  const missingSlots = totals.missing;
+  const totalSlots = totals.total;
 
   const isEmpty = project.totalKeys === 0;
   const hasOutdated = outdatedSlots > 0;
@@ -121,11 +115,73 @@ function KpiCard({
   );
 }
 
+export type ActivityItem = {
+  id: string;
+  description: string;
+  createdAt: string;
+  project: {
+    name: string;
+    slug: string;
+    avatarUrl: string | null;
+    avatarColor: string | null;
+  };
+};
+
+function RecentActivity({ items, nowMs }: { items: ActivityItem[]; nowMs: number }) {
+  return (
+    <section aria-labelledby="recent-activity" className="border-t border-[#ECECF0] py-5">
+      <h2
+        id="recent-activity"
+        className="px-5 pb-2 text-[13px] font-semibold tracking-tight text-[#141416] sm:px-7"
+      >
+        Recent Activity
+      </h2>
+      <ul>
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="relative flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-[#FAFAFC] sm:px-7"
+          >
+            <Avatar
+              src={item.project.avatarUrl}
+              name={item.project.name}
+              color={item.project.avatarColor}
+              className="h-6 w-6 rounded-md text-[10px]"
+            />
+            {/* The ::after stretches this link over the whole row. */}
+            <Link
+              href={`/projects/${item.project.slug}?tab=history`}
+              className="min-w-0 truncate text-[13px] text-[#141416] after:absolute after:inset-0"
+            >
+              {item.description}
+            </Link>
+            <Link
+              href={`/projects/${item.project.slug}`}
+              className="relative z-10 ml-auto max-w-40 shrink-0 truncate text-xs text-[#71717A] hover:text-[#141416] hover:underline"
+            >
+              {item.project.name}
+            </Link>
+            <time
+              dateTime={item.createdAt}
+              suppressHydrationWarning
+              className="w-20 shrink-0 text-right text-xs text-[#8E8E98] tabular-nums"
+            >
+              {formatRelativeTime(item.createdAt, nowMs)}
+            </time>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function DashboardView({
   projects,
+  activity,
   isAdmin,
 }: {
   projects: DashboardProject[];
+  activity: ActivityItem[];
   isAdmin: boolean;
 }) {
   const router = useRouter();
@@ -134,7 +190,6 @@ export function DashboardView({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("name");
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
-  const [createKeyOpen, setCreateKeyOpen] = useState(false);
   const [nowMs] = useState(() => Date.now());
 
   const enriched = useMemo(() => projects.map(enrichProject), [projects]);
@@ -145,21 +200,21 @@ export function DashboardView({
   );
 
   const kpis = useMemo(() => {
-    const totalKeys = enriched.reduce((sum, item) => sum + item.project.totalKeys, 0);
-    const totalSlots = enriched.reduce((sum, item) => sum + item.totalSlots, 0);
-    const translatedSlots = enriched.reduce((sum, item) => sum + item.translatedSlots, 0);
-    const outdatedSlots = enriched.reduce((sum, item) => sum + item.outdatedSlots, 0);
-
-    // null while there is nothing to translate: shown as "—", not 0% or 100%.
-    const percentOfSlots = (n: number) => (totalSlots > 0 ? formatPercentage(n, totalSlots) : null);
-
+    const totals = sumProgress(
+      enriched.map((item) => ({
+        total: item.totalSlots,
+        translated: item.translatedSlots,
+        outdated: item.outdatedSlots,
+        missing: item.missingSlots,
+      })),
+    );
     return {
-      totalKeys,
-      totalSlots,
-      translatedSlots,
-      translatedPct: percentOfSlots(translatedSlots),
-      outdatedSlots,
-      outdatedPct: percentOfSlots(outdatedSlots),
+      totalKeys: enriched.reduce((sum, item) => sum + item.project.totalKeys, 0),
+      totalSlots: totals.total,
+      translatedSlots: totals.translated,
+      translatedPct: totals.pct(totals.translated),
+      outdatedSlots: totals.outdated,
+      outdatedPct: totals.pct(totals.outdated),
     };
   }, [enriched]);
 
@@ -206,140 +261,122 @@ export function DashboardView({
     <div className="flex flex-1 flex-col">
       {/* Panel Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECECF0] px-5 sm:px-7">
-        <div role="tablist" aria-label="Projektansichten" className="flex items-center gap-5">
+        <div role="tablist" aria-label="Project views" className="flex items-center gap-5">
           <TabButton
             active={activeTab === "all"}
             onClick={() => setActiveTab("all")}
             count={projects.length}
           >
-            Alle Projekte
+            All Projects
           </TabButton>
           <TabButton
             active={activeTab === "attention"}
             onClick={() => setActiveTab("attention")}
             count={attentionCount}
           >
-            Handlungsbedarf
+            Needs Attention
           </TabButton>
-        </div>
-
-        <div className="flex items-center gap-2 py-2.5">
-          {isAdmin && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setCreateKeyOpen(true)}
-                disabled={projects.length === 0}
-              >
-                <KeyIcon className="h-3.5 w-3.5 text-[#52525B]" />
-                <span>Neuer Key</span>
-              </Button>
-              <Button variant="primary" size="sm" onClick={() => setCreateProjectOpen(true)}>
-                <PlusIcon className="h-3.5 w-3.5" />
-                <span>Neues Projekt</span>
-              </Button>
-            </>
-          )}
         </div>
       </header>
 
       {/* 4-Column KPI Strip */}
       <section
-        aria-label="Kennzahlen"
+        aria-label="Key metrics"
         className="grid grid-cols-2 border-b border-[#ECECF0] bg-[#FAFAFC] sm:grid-cols-4 sm:divide-x sm:divide-[#ECECF0] max-sm:[&>*:nth-child(-n+2)]:border-b max-sm:[&>*:nth-child(odd)]:border-r"
       >
-        <KpiCard label="Keys gesamt" value={kpis.totalKeys.toLocaleString("de-DE")}>
+        <KpiCard label="Total keys" value={kpis.totalKeys.toLocaleString("en-US")}>
           <span className="truncate">
-            in {projects.length} {projects.length === 1 ? "Projekt" : "Projekten"}
+            in {projects.length} {projects.length === 1 ? "project" : "projects"}
           </span>
         </KpiCard>
         <KpiCard
-          label="Übersetzt"
-          value={`${kpis.translatedSlots.toLocaleString("de-DE")} / ${kpis.totalSlots.toLocaleString("de-DE")}`}
+          label="Translations"
+          value={`${kpis.translatedSlots.toLocaleString("en-US")} / ${kpis.totalSlots.toLocaleString("en-US")}`}
           percent={formatPercent(kpis.translatedPct)}
         >
-          <span className="truncate" title="Übersetzungs-Slots über alle Zielsprachen">
-            Slots über alle Zielsprachen
+          <span className="truncate" title="Translation slots across all target languages">
+            Slots across all target languages
           </span>
         </KpiCard>
         <KpiCard
-          label="Veraltet"
-          value={kpis.outdatedSlots.toLocaleString("de-DE")}
+          label="Outdated"
+          value={kpis.outdatedSlots.toLocaleString("en-US")}
           percent={formatPercent(kpis.outdatedPct)}
         >
           <TickGauge value={kpis.outdatedPct ?? 0} ticks={32} height={11} showPointer={false} />
         </KpiCard>
-        <KpiCard label="Gesamtfortschritt" value={formatPercent(kpis.translatedPct)}>
+        <KpiCard label="Overall health" value={formatPercent(kpis.translatedPct)}>
           <TickGauge value={kpis.translatedPct ?? 0} ticks={32} height={11} showPointer={false} />
         </KpiCard>
       </section>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#ECECF0] px-5 py-3 sm:px-7">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E98]" />
-          <input
-            type="search"
-            aria-label="Projekte durchsuchen"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Projekte, Slugs oder Sprachen durchsuchen …"
-            className="h-8 w-full rounded-lg border border-[#E4E4EA] bg-white pr-3 pl-8 text-xs text-[#141416] placeholder:text-[#8E8E98] outline-none transition-[border-color,box-shadow] focus:border-[#141416] focus:ring-2 focus:ring-[#141416]/8"
-          />
-        </div>
+      {projects.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#ECECF0] px-5 py-3 sm:px-7">
+          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E98]" />
+            <input
+              type="search"
+              aria-label="Search projects"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search projects, slugs or languages…"
+              className="h-8 w-full rounded-lg border border-[#E4E4EA] bg-white pr-3 pl-8 text-xs text-[#141416] placeholder:text-[#8E8E98] outline-none transition-[border-color,box-shadow] focus:border-[#141416] focus:ring-2 focus:ring-[#141416]/8"
+            />
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Nach Status filtern"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-3 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
-          >
-            <option value="all">Status: Alle</option>
-            <option value="complete">Vollständig</option>
-            <option value="in_progress">In Arbeit</option>
-            <option value="outdated">Veraltet</option>
-            <option value="empty">Leer</option>
-          </select>
-
-          <select
-            aria-label="Projekte sortieren"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-3 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
-          >
-            <option value="name">Sortierung: Name (A–Z)</option>
-            <option value="health_asc">Sortierung: Fortschritt (aufsteigend)</option>
-            <option value="health_desc">Sortierung: Fortschritt (absteigend)</option>
-            <option value="keys_desc">Sortierung: Meiste Keys</option>
-          </select>
-
-          {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setQuery("");
-                setStatusFilter("all");
-              }}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-3 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
             >
-              Zurücksetzen
-            </Button>
-          )}
+              <option value="all">Status: All</option>
+              <option value="complete">Complete</option>
+              <option value="in_progress">In progress</option>
+              <option value="outdated">Outdated</option>
+              <option value="empty">Empty</option>
+            </select>
+
+            <select
+              aria-label="Sort projects"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="h-8 rounded-lg border border-[#E4E4EA] bg-white px-3 text-xs font-medium text-[#52525B] outline-none transition-colors hover:border-[#D4D4DC] hover:text-[#141416] focus:border-[#141416] cursor-pointer"
+            >
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="health_asc">Sort: Progress (ascending)</option>
+              <option value="health_desc">Sort: Progress (descending)</option>
+              <option value="keys_desc">Sort: Most keys</option>
+            </select>
+
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setQuery("");
+                  setStatusFilter("all");
+                }}
+              >
+                Reset
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Projects Table / Empty States */}
-      <div className="flex-1">
+      <div>
         {projects.length === 0 ? (
           <EmptyState
             icon={<GlobeIcon className="h-4.5 w-4.5" />}
-            title="Keine Projekte vorhanden"
+            title="No projects yet"
             description={
               isAdmin
-                ? "Erstelle dein erstes Projekt, füge Zielsprachen hinzu und synchronisiere deine JSON-Dateien per API."
-                : "Bitte einen Administrator darum, dir Zugriff auf ein Projekt zu geben."
+                ? "Add target languages and sync your JSON files through the API."
+                : "Ask an administrator to give you access to a project."
             }
           >
             {isAdmin && (
@@ -350,7 +387,7 @@ export function DashboardView({
                 onClick={() => setCreateProjectOpen(true)}
               >
                 <PlusIcon className="h-3.5 w-3.5" />
-                <span>Neues Projekt</span>
+                <span>Create your first project</span>
               </Button>
             )}
           </EmptyState>
@@ -359,13 +396,13 @@ export function DashboardView({
             icon={<SearchIcon className="h-4.5 w-4.5" />}
             title={
               activeTab === "attention" && !hasActiveFilters
-                ? "Alles auf dem neuesten Stand"
-                : "Keine Projekte gefunden"
+                ? "Everything is up to date"
+                : "No projects found"
             }
             description={
               activeTab === "attention" && !hasActiveFilters
-                ? "Keines deiner Projekte hat fehlende oder veraltete Übersetzungen."
-                : "Passe deine Suche oder Filterkriterien an."
+                ? "None of your projects has missing or outdated translations."
+                : "Adjust your search or filters."
             }
           >
             {(hasActiveFilters || activeTab === "attention") && (
@@ -378,7 +415,7 @@ export function DashboardView({
                   setStatusFilter("all");
                 }}
               >
-                Alle Projekte anzeigen
+                Show all projects
               </Button>
             )}
           </EmptyState>
@@ -387,12 +424,11 @@ export function DashboardView({
             <table className="w-full min-w-[880px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#ECECF0] bg-[#FAFAFC]/60 text-[11px] font-medium tracking-[0.04em] text-[#8E8E98] uppercase">
-                  <th className="w-[24%] py-2.5 pr-4 pl-5 font-medium sm:pl-7">Projekt</th>
-                  <th className="px-4 py-2.5 font-medium">Quelle</th>
-                  <th className="w-[28%] px-4 py-2.5 font-medium">Sprachen</th>
+                  <th className="w-[24%] py-2.5 pr-4 pl-5 font-medium sm:pl-7">Project</th>
+                  <th className="w-[28%] px-4 py-2.5 font-medium">Languages</th>
                   <th className="px-4 py-2.5 text-right font-medium">Keys</th>
-                  <th className="w-[20%] px-4 py-2.5 font-medium">Fortschritt</th>
-                  <th className="px-4 py-2.5 font-medium whitespace-nowrap">Aktualisiert</th>
+                  <th className="w-[20%] px-4 py-2.5 font-medium">Progress</th>
+                  <th className="px-4 py-2.5 font-medium whitespace-nowrap">Updated</th>
                   <th className="py-2.5 pr-5 pl-4 text-right font-medium sm:pr-7">Status</th>
                 </tr>
               </thead>
@@ -419,9 +455,12 @@ export function DashboardView({
                           href={`/projects/${project.slug}`}
                           className="flex items-center gap-3"
                         >
-                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EFEFF3] text-[11px] font-semibold tracking-tight text-[#141416] transition-colors group-hover:bg-[#E4E4EB]">
-                            {getInitials(project.name)}
-                          </span>
+                          <Avatar
+                            src={project.avatarUrl}
+                            name={project.name}
+                            color={project.avatarColor}
+                            className="h-8 w-8 rounded-lg text-[11px]"
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span className="truncate text-[13px] font-medium text-[#141416] group-hover:underline group-hover:decoration-[#D4D4DC] group-hover:underline-offset-4">
@@ -429,18 +468,13 @@ export function DashboardView({
                               </span>
                               <ArrowUpRightIcon className="h-3 w-3 shrink-0 text-[#8E8E98] opacity-0 transition-opacity group-hover:opacity-100" />
                             </div>
-                            <p className="truncate font-mono text-[11px] text-[#8E8E98]">
-                              {project.slug}
-                            </p>
+                            {project.slug !== project.name.toLowerCase() && (
+                              <p className="truncate font-mono text-[11px] text-[#8E8E98]">
+                                {project.slug}
+                              </p>
+                            )}
                           </div>
                         </Link>
-                      </td>
-
-                      {/* SOURCE */}
-                      <td className="px-4 py-3.5">
-                        <span className="inline-flex items-center rounded-md bg-[#F0F0F4] px-2 py-0.5 font-mono text-[11px] font-medium text-[#52525B]">
-                          {project.sourceLocale}
-                        </span>
                       </td>
 
                       {/* LOCALES */}
@@ -450,7 +484,7 @@ export function DashboardView({
                             href={`/projects/${project.slug}`}
                             className="text-xs text-[#8E8E98] transition-colors hover:text-[#141416]"
                           >
-                            Noch keine Sprachen
+                            No languages yet
                           </Link>
                         ) : (
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -458,7 +492,7 @@ export function DashboardView({
                               <Link
                                 key={locale.id}
                                 href={`/projects/${project.slug}/translate/${encodeURIComponent(locale.code)}`}
-                                title={`${locale.name}: ${locale.translated}/${locale.total} übersetzt (${locale.outdated} veraltet)`}
+                                title={`${locale.name}: ${locale.translated}/${locale.total} translated (${locale.outdated} outdated)`}
                                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${localePillTone(locale)}`}
                               >
                                 <span>{locale.code}</span>
@@ -481,7 +515,7 @@ export function DashboardView({
 
                       {/* KEYS */}
                       <td className="px-4 py-3.5 text-right font-mono text-xs text-[#52525B] tabular-nums">
-                        {project.totalKeys.toLocaleString("de-DE")}
+                        {project.totalKeys.toLocaleString("en-US")}
                       </td>
 
                       {/* PROGRESS */}
@@ -520,16 +554,11 @@ export function DashboardView({
         )}
       </div>
 
+      {activity.length > 0 && <RecentActivity items={activity} nowMs={nowMs} />}
+
       {/* Modals */}
       {isAdmin && (
         <CreateProjectModal open={createProjectOpen} onClose={() => setCreateProjectOpen(false)} />
-      )}
-      {isAdmin && createKeyOpen && projects.length > 0 && (
-        <CreateKeyModal
-          onClose={() => setCreateKeyOpen(false)}
-          projects={projects}
-          selectableProject
-        />
       )}
     </div>
   );

@@ -40,18 +40,21 @@ export function TestResult({
 /** Mount only while open, so the typed key is dropped on close. */
 export function ProviderModal({
   provider,
+  initialPreset,
   encryptionConfigured,
   onClose,
   onSaved,
 }: {
   /** null adds a new provider. */
   provider: ProviderRow | null;
+  /** Preset label a new provider starts from. */
+  initialPreset?: string;
   encryptionConfigured: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { toast } = useToast();
-  const first = PROVIDER_PRESETS[0];
+  const first = PROVIDER_PRESETS.find((p) => p.label === initialPreset) ?? PROVIDER_PRESETS[0];
   const [form, setForm] = useState({
     name: provider?.name ?? first.label,
     type: provider?.type ?? first.type,
@@ -88,7 +91,7 @@ export function ProviderModal({
     startTest(async () => {
       setTest(
         await testProviderAction({ ...form, id: provider?.id }).catch(
-          () => ({ ok: false, error: "Test fehlgeschlagen." }) as const,
+          () => ({ ok: false, error: "Test failed." }) as const,
         ),
       );
     });
@@ -103,7 +106,7 @@ export function ProviderModal({
         setError(result.error);
         return;
       }
-      toast(`Provider „${form.name.trim()}“ gespeichert.`);
+      toast(`Provider “${form.name.trim()}” saved.`);
       onSaved();
     });
   }
@@ -113,7 +116,7 @@ export function ProviderModal({
       open
       onClose={() => !saving && onClose()}
       title={provider ? "Edit Provider" : "Add Provider"}
-      description="Der API-Key wird verschlüsselt gespeichert und nie wieder angezeigt."
+      description="The API key is stored encrypted and never shown again."
       maxWidth="max-w-lg"
     >
       <form onSubmit={handleSave} className="space-y-4">
@@ -147,7 +150,7 @@ export function ProviderModal({
             />
           </div>
           <div className="space-y-1.5">
-            <FieldLabel htmlFor="provider-type">Typ</FieldLabel>
+            <FieldLabel htmlFor="provider-type">Type</FieldLabel>
             <Select
               id="provider-type"
               value={form.type}
@@ -155,7 +158,7 @@ export function ProviderModal({
             >
               {Object.entries(PROVIDER_TYPE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {value === "openai_compatible" ? "OpenAI-kompatibel" : label}
+                  {value === "openai_compatible" ? "OpenAI-compatible" : label}
                 </option>
               ))}
             </Select>
@@ -163,8 +166,8 @@ export function ProviderModal({
         </div>
 
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="provider-url" hint="Leer = Standard">
-            Base-URL
+          <FieldLabel htmlFor="provider-url" hint="Empty = default">
+            Base URL
           </FieldLabel>
           <Input
             id="provider-url"
@@ -177,8 +180,8 @@ export function ProviderModal({
 
         {form.type !== "deepl" && (
           <div className="space-y-1.5">
-            <FieldLabel htmlFor="provider-model" hint="Leer = Standard">
-              Modell
+            <FieldLabel htmlFor="provider-model" hint="Empty = default">
+              Model
             </FieldLabel>
             <Input
               id="provider-model"
@@ -191,7 +194,7 @@ export function ProviderModal({
         )}
 
         <div className="space-y-1.5">
-          <FieldLabel htmlFor="provider-key">API-Key</FieldLabel>
+          <FieldLabel htmlFor="provider-key">API key</FieldLabel>
           <Input
             id="provider-key"
             mono
@@ -202,16 +205,14 @@ export function ProviderModal({
             onChange={(e) => update({ apiKey: e.target.value })}
             placeholder={
               provider?.keyMask
-                ? "Leer lassen, um gespeicherten Key zu behalten"
+                ? "Leave empty to keep the saved key"
                 : form.type === "openai_compatible"
-                  ? "Optional (z. B. für Ollama nicht nötig)"
+                  ? "Optional (not needed for Ollama)"
                   : ""
             }
           />
           {!encryptionConfigured && (
-            <p className="text-[11px] text-[#9A6300]">
-              Ohne Verschlüsselung kann kein Key gespeichert werden.
-            </p>
+            <p className="text-[11px] text-[#9A6300]">No key can be saved without encryption.</p>
           )}
         </div>
 
@@ -221,13 +222,13 @@ export function ProviderModal({
         <ModalActions>
           <Button onClick={handleTest} disabled={busy} className="mr-auto">
             {testing && <SpinnerIcon className="h-3.5 w-3.5" />}
-            <span>Verbindung testen</span>
+            <span>Test connection</span>
           </Button>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Abbrechen
+            Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={busy}>
-            {saving ? "Speichere …" : "Speichern"}
+            {saving ? "Saving…" : "Save"}
           </Button>
         </ModalActions>
       </form>

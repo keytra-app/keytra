@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function EditorLoading() {
   return (
-    <div role="status" aria-label="Lädt …" className="flex h-dvh flex-col bg-[#F4F4F6] lg:p-2.5">
+    <div role="status" aria-label="Loading…" className="flex h-dvh flex-col bg-[#F4F4F6] lg:p-2.5">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white lg:rounded-2xl lg:border lg:border-[#E8E8EC] lg:shadow-[var(--shadow-panel)]">
         <div className="flex items-center justify-between border-b border-[#ECECF0] px-4 py-3">
           <Skeleton className="h-5 w-56" />

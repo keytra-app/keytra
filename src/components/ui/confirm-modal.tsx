@@ -32,7 +32,7 @@ export function ConfirmModal({
     >
       <ModalActions>
         <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Abbrechen
+          Cancel
         </Button>
         <Button variant="danger-solid" onClick={onConfirm} disabled={pending}>
           {pending ? pendingLabel : confirmLabel}

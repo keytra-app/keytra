@@ -28,9 +28,9 @@ export type AutoTranslateRequest = {
 };
 
 const TITLES: Record<TranslateMode, string> = {
-  missing: "Fehlende übersetzen",
-  outdated: "Veraltete übersetzen",
-  open: "Auswahl automatisch übersetzen",
+  missing: "Translate missing",
+  outdated: "Translate outdated",
+  open: "Auto-translate selection",
 };
 
 type Targets = { localeId: string; keyIds: string[] } | { localeId: string; error: string };
@@ -85,7 +85,7 @@ export function AutoTranslateModal({
         setTargets(res.ok ? { localeId, keyIds: res.keyIds } : { localeId, error: res.error });
       })
       .catch(() => {
-        if (!stale) setTargets({ localeId, error: "Keys konnten nicht geladen werden." });
+        if (!stale) setTargets({ localeId, error: "Keys could not be loaded." });
       });
     return () => {
       stale = true;
@@ -112,7 +112,7 @@ export function AutoTranslateModal({
           signal,
         });
         const data = await res.json().catch(() => null);
-        if (!res.ok || !data) throw new Error(data?.error ?? `Fehler ${res.status}`);
+        if (!res.ok || !data) throw new Error(data?.error ?? `Error ${res.status}`);
         onSaved?.((data as BatchResponse).saved);
         return data as BatchResponse;
       },
@@ -132,7 +132,7 @@ export function AutoTranslateModal({
       open
       onClose={close}
       title={TITLES[request.mode]}
-      description="Maschinelle Übersetzungen werden gespeichert und als „AI“ markiert."
+      description="Machine translations are saved and marked as “AI”."
     >
       {summary ? (
         <Summary summary={summary} onClose={onClose} />
@@ -142,7 +142,7 @@ export function AutoTranslateModal({
             value={(progress.keys / progress.totalKeys) * 100}
             ticks={48}
             height={16}
-            label="Übersetzungsfortschritt"
+            label="Translation progress"
           />
           <p role="status" className="text-center text-xs text-[#52525B] tabular-nums">
             Batch {Math.min(progress.batches + 1, progress.totalBatches)} / {progress.totalBatches}{" "}
@@ -150,14 +150,14 @@ export function AutoTranslateModal({
           </p>
           <ModalActions>
             <Button variant="secondary" onClick={() => controllerRef.current?.abort()}>
-              Abbrechen
+              Cancel
             </Button>
           </ModalActions>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <FieldLabel htmlFor="translate-locale">Zielsprache</FieldLabel>
+            <FieldLabel htmlFor="translate-locale">Target language</FieldLabel>
             <Select
               id="translate-locale"
               value={localeId}
@@ -195,23 +195,23 @@ export function AutoTranslateModal({
               keyIds.length > 0 ? (
                 <>
                   <strong className="font-semibold text-[#141416]">{keyIds.length}</strong>{" "}
-                  {keyIds.length === 1 ? "Key" : "Keys"} in{" "}
+                  {keyIds.length === 1 ? "key" : "keys"} in{" "}
                   <strong className="font-semibold text-[#141416]">
                     {toBatches(keyIds).length}
                   </strong>{" "}
-                  {toBatches(keyIds).length === 1 ? "Batch" : "Batches"} (à {BATCH_SIZE}) nach{" "}
+                  {toBatches(keyIds).length === 1 ? "batch" : "batches"} (of {BATCH_SIZE}) to{" "}
                   <span className="font-mono">{locale?.code}</span>
                 </>
               ) : (
-                "Keine offenen Keys für diese Zielsprache."
+                "No open keys for this target language."
               )
             ) : (
-              "Zähle Keys …"
+              "Counting keys…"
             )}
             {request.keyIds && keyIds && keyIds.length < request.keyIds.length && (
               <p className="mt-1 text-[#8E8E98]">
-                {request.keyIds.length - keyIds.length} ausgewählte Keys sind bereits übersetzt und
-                bleiben unverändert.
+                {request.keyIds.length - keyIds.length} selected keys are already translated and
+                stay unchanged.
               </p>
             )}
           </div>
@@ -219,11 +219,11 @@ export function AutoTranslateModal({
 
           <ModalActions>
             <Button variant="ghost" onClick={onClose}>
-              Abbrechen
+              Cancel
             </Button>
             <Button variant="primary" onClick={start} disabled={!keyIds?.length || !providerId}>
               <SparklesIcon className="h-3.5 w-3.5" />
-              <span>Übersetzen</span>
+              <span>Translate</span>
             </Button>
           </ModalActions>
         </div>
@@ -234,9 +234,9 @@ export function AutoTranslateModal({
 
 function Summary({ summary, onClose }: { summary: RunSummary; onClose: () => void }) {
   const stats = [
-    { label: "Übersetzt", value: summary.translated, color: "text-[#1B7A43]" },
-    { label: "Übersprungen", value: summary.skipped.length, color: "text-[#9A6300]" },
-    { label: "Fehler", value: summary.failed, color: "text-[#B91C1C]" },
+    { label: "Translated", value: summary.translated, color: "text-[#1B7A43]" },
+    { label: "Skipped", value: summary.skipped.length, color: "text-[#9A6300]" },
+    { label: "Errors", value: summary.failed, color: "text-[#B91C1C]" },
   ];
 
   return (
@@ -253,8 +253,8 @@ function Summary({ summary, onClose }: { summary: RunSummary; onClose: () => voi
       {(summary.remaining > 0 || summary.unchanged > 0) && (
         <p role="status" className="text-xs text-[#71717A]">
           {summary.remaining > 0 &&
-            `${summary.cancelled ? "Abgebrochen" : "Gestoppt"}: ${summary.remaining} Keys nicht bearbeitet. `}
-          {summary.unchanged > 0 && `${summary.unchanged} waren bereits übersetzt.`}
+            `${summary.cancelled ? "Cancelled" : "Stopped"}: ${summary.remaining} keys not processed. `}
+          {summary.unchanged > 0 && `${summary.unchanged} were already translated.`}
         </p>
       )}
       <FormError>{summary.errors.join(" · ")}</FormError>
@@ -262,7 +262,7 @@ function Summary({ summary, onClose }: { summary: RunSummary; onClose: () => voi
       {summary.skipped.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-xs text-[#52525B]">
-            Übersprungen (Platzhalter verloren, keine Antwort oder Quelltext geändert):
+            Skipped (lost placeholders, no response or source text changed):
           </p>
           <ul className="max-h-40 overflow-y-auto rounded-xl border border-[#E8E8EC] bg-[#FAFAFC] px-3 py-2 font-mono text-[11px] text-[#141416]">
             {summary.skipped.map((s) => (
@@ -277,7 +277,7 @@ function Summary({ summary, onClose }: { summary: RunSummary; onClose: () => voi
 
       <ModalActions>
         <Button variant="primary" onClick={onClose}>
-          Fertig
+          Done
         </Button>
       </ModalActions>
     </div>

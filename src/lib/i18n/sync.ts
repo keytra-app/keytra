@@ -1,6 +1,16 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { projectLocales, projects, translationKeys, translations } from "@/db/schema";
+import { notifyProjectChanged } from "@/lib/projects/webhook";
+import {
+  keyDeletionEntries,
+  keyState,
+  recordRevisions,
+  type RevisionEntry,
+  type RevisionMeta,
+  selectTranslationsOf,
+  translationState,
+} from "@/lib/revisions";
 import { computeSourceHash } from "./json";
 
 // Keeps statements well below Postgres' 65535 bind parameter limit.
@@ -14,7 +24,10 @@ function chunks<T>(items: T[]): T[][] {
   return out;
 }
 
-/** Serializes concurrent imports per project. "no key update" doesn't block FK inserts. */
+/**
+ * Serializes writes per project (imports, editor saves, AI, rollbacks), which gives revisions a
+ * total order. "no key update" doesn't block FK inserts.
+ */
 export async function lockProject(tx: Tx, projectId: string) {
   await tx
     .select({ id: projects.id })
@@ -41,12 +54,18 @@ export type SyncResult = {
   items: SyncItem[];
 };
 
-type ExistingKey = { id: string; key: string; sourceValue: string; sourceHash: string };
+type ExistingKey = {
+  id: string;
+  key: string;
+  sourceValue: string;
+  sourceHash: string;
+  description: string | null;
+};
 
 type SourcePlan = {
   items: SyncItem[];
   inserts: (typeof translationKeys.$inferInsert)[];
-  updates: { id: string; sourceValue: string; sourceHash: string }[];
+  updates: { row: ExistingKey; sourceValue: string; sourceHash: string }[];
   pruned: ExistingKey[];
 };
 
@@ -65,7 +84,7 @@ function planSourceSync(
       plan.inserts.push({ projectId, namespace, key, sourceValue: value, sourceHash });
       plan.items.push({ key, action: "added", newValue: value });
     } else if (row.sourceHash !== sourceHash) {
-      plan.updates.push({ id: row.id, sourceValue: value, sourceHash });
+      plan.updates.push({ row, sourceValue: value, sourceHash });
       plan.items.push({ key, action: "updated", oldValue: row.sourceValue, newValue: value });
     } else {
       plan.items.push({ key, action: "unchanged", oldValue: row.sourceValue, newValue: value });
@@ -79,21 +98,67 @@ function planSourceSync(
   return plan;
 }
 
-async function applySourcePlan(tx: Tx, { inserts, updates, pruned }: SourcePlan) {
-  for (const batch of chunks(inserts)) await tx.insert(translationKeys).values(batch);
-  // shortcut: one UPDATE per changed key; batch via UPDATE … FROM if large re-pushes get slow.
-  for (const { id, ...values } of updates) {
-    await tx.update(translationKeys).set(values).where(eq(translationKeys.id, id));
+async function applySourcePlan(
+  tx: Tx,
+  { projectId, namespace, meta }: SourceSyncInput,
+  { inserts, updates, pruned }: SourcePlan,
+) {
+  const entries: RevisionEntry[] = [];
+  const ref = (row: { id: string; key: string }) => ({
+    keyId: row.id,
+    namespace,
+    keyName: row.key,
+  });
+
+  for (const batch of chunks(inserts)) {
+    const created = await tx
+      .insert(translationKeys)
+      .values(batch)
+      .returning({ id: translationKeys.id, key: translationKeys.key });
+    const byKey = new Map(batch.map((row) => [row.key, row]));
+    for (const row of created) {
+      const after = keyState({ sourceValue: byKey.get(row.key)!.sourceValue, description: null });
+      entries.push({ entityType: "key", ...ref(row), locale: null, before: null, after });
+    }
   }
-  for (const batch of chunks(updates.map((u) => u.id))) {
+  // shortcut: one UPDATE per changed key; batch via UPDATE … FROM if large re-pushes get slow.
+  for (const { row, sourceValue, sourceHash } of updates) {
+    await tx
+      .update(translationKeys)
+      .set({ sourceValue, sourceHash })
+      .where(eq(translationKeys.id, row.id));
+    entries.push({
+      entityType: "key",
+      ...ref(row),
+      locale: null,
+      before: keyState(row),
+      after: keyState({ sourceValue, description: row.description }),
+    });
+  }
+  for (const batch of chunks(updates.map((u) => u.row))) {
+    const ids = batch.map((row) => row.id);
+    const byId = new Map(batch.map((row) => [row.id, row]));
+    for (const t of await selectTranslationsOf(tx, ids)) {
+      if (t.status !== "translated") continue;
+      const before = translationState(t);
+      entries.push({
+        entityType: "translation",
+        ...ref(byId.get(t.keyId)!),
+        locale: t.locale,
+        before,
+        after: { ...before, status: "outdated" },
+      });
+    }
     await tx
       .update(translations)
       .set({ status: "outdated" })
-      .where(and(inArray(translations.keyId, batch), eq(translations.status, "translated")));
+      .where(and(inArray(translations.keyId, ids), eq(translations.status, "translated")));
   }
   for (const batch of chunks(pruned.map((p) => p.id))) {
+    entries.push(...(await keyDeletionEntries(tx, batch)));
     await tx.delete(translationKeys).where(inArray(translationKeys.id, batch));
   }
+  await recordRevisions(tx, projectId, meta, entries);
 }
 
 type SourceSyncInput = {
@@ -103,6 +168,7 @@ type SourceSyncInput = {
   entries: Record<string, string>;
   prune?: boolean;
   dryRun?: boolean;
+  meta: RevisionMeta;
 };
 
 /** Makes the namespace's source keys match `entries`; changed sources mark translations outdated. */
@@ -117,12 +183,13 @@ export async function syncSourceKeys(input: SourceSyncInput): Promise<SyncResult
         key: translationKeys.key,
         sourceValue: translationKeys.sourceValue,
         sourceHash: translationKeys.sourceHash,
+        description: translationKeys.description,
       })
       .from(translationKeys)
       .where(inNamespace(projectId, namespace));
 
     const plan = planSourceSync(existing, input);
-    if (!dryRun) await applySourcePlan(tx, plan);
+    if (!dryRun) await applySourcePlan(tx, input, plan);
 
     const { items, inserts, updates, pruned } = plan;
     return {
@@ -149,6 +216,7 @@ type TargetRow = {
   sourceValue: string;
   value: string | null;
   status: "translated" | "outdated" | null;
+  isMachineTranslated: boolean | null;
 };
 
 function planTargetImport(
@@ -160,6 +228,7 @@ function planTargetImport(
   const byKey = new Map(rows.map((row) => [row.key, row]));
   const result: ImportResult = { added: 0, updated: 0, unchanged: 0, skipped: 0, items: [] };
   const upserts: (typeof translations.$inferInsert)[] = [];
+  const changed: { row: TargetRow; value: string }[] = [];
 
   for (const [key, value] of Object.entries(entries)) {
     const row = byKey.get(key);
@@ -186,8 +255,9 @@ function planTargetImport(
     result.items.push({ key, action });
     // updatedBy is cleared: the previous editor didn't write this value.
     upserts.push({ keyId: row.keyId, localeId, value, status: "translated", updatedBy: null });
+    changed.push({ row, value });
   }
-  return { result, upserts };
+  return { result, upserts, changed };
 }
 
 /**
@@ -195,26 +265,36 @@ function planTargetImport(
  * and empty values for non-empty sources, which must not overwrite or fake a translation.
  * `onlyMissing` keeps existing translations (counted as unchanged) and skips copies of the source.
  */
-export async function importTargetTranslations({
-  projectId,
-  localeId,
-  namespace,
-  entries,
-  dryRun = false,
-  onlyMissing = false,
-}: {
+export async function importTargetTranslations(input: TargetImportInput): Promise<ImportResult> {
+  const result = await applyTargetImport(input);
+  if (!input.dryRun && (result.added || result.updated)) notifyProjectChanged(input.projectId);
+  return result;
+}
+
+type TargetImportInput = {
   projectId: string;
   localeId: string;
   namespace: string;
   entries: Record<string, string>;
   dryRun?: boolean;
   onlyMissing?: boolean;
-}): Promise<ImportResult> {
+  meta: RevisionMeta;
+};
+
+async function applyTargetImport({
+  projectId,
+  localeId,
+  namespace,
+  entries,
+  dryRun = false,
+  onlyMissing = false,
+  meta,
+}: TargetImportInput): Promise<ImportResult> {
   return db.transaction(async (tx) => {
     if (!dryRun) await lockProject(tx, projectId);
 
     const [locale] = await tx
-      .select({ id: projectLocales.id })
+      .select({ id: projectLocales.id, code: projectLocales.code })
       .from(projectLocales)
       .where(and(eq(projectLocales.id, localeId), eq(projectLocales.projectId, projectId)));
     if (!locale) throw new Error("Locale does not belong to project");
@@ -226,6 +306,7 @@ export async function importTargetTranslations({
         sourceValue: translationKeys.sourceValue,
         value: translations.value,
         status: translations.status,
+        isMachineTranslated: translations.isMachineTranslated,
       })
       .from(translationKeys)
       .leftJoin(
@@ -233,9 +314,10 @@ export async function importTargetTranslations({
         and(eq(translations.keyId, translationKeys.id), eq(translations.localeId, localeId)),
       )
       .where(inNamespace(projectId, namespace));
-    const { result, upserts } = planTargetImport(rows, entries, localeId, onlyMissing);
+    const { result, upserts, changed } = planTargetImport(rows, entries, localeId, onlyMissing);
+    if (dryRun) return result;
 
-    for (const batch of dryRun ? [] : chunks(upserts)) {
+    for (const batch of chunks(upserts)) {
       await tx
         .insert(translations)
         .values(batch)
@@ -249,6 +331,27 @@ export async function importTargetTranslations({
           },
         });
     }
+    await recordRevisions(
+      tx,
+      projectId,
+      meta,
+      changed.map(({ row, value }) => ({
+        entityType: "translation",
+        keyId: row.keyId,
+        namespace,
+        keyName: row.key,
+        locale: locale.code,
+        before:
+          row.value === null
+            ? null
+            : translationState({
+                value: row.value,
+                status: row.status!,
+                isMachineTranslated: row.isMachineTranslated!,
+              }),
+        after: { value, status: "translated", isMachineTranslated: false },
+      })),
+    );
     return result;
   });
 }
